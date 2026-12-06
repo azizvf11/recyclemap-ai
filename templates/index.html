@@ -85,7 +85,7 @@
             </div>
         </div>
 
-        <!-- 3-Column Layout: AI Verdict | Live Google Map | Location Widget Sidebar -->
+        <!-- 3-Column Layout: AI Verdict | Interactive Map View Panel | Location Widget Sidebar -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
             
             <!-- Column 1: AI Verdict Card -->
@@ -94,7 +94,7 @@
                     <div id="emptyState" class="text-center py-24">
                         <div class="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-4 text-3xl">🔍</div>
                         <h3 class="font-bold text-slate-700 dark:text-slate-200 text-lg mb-2">Ready to Scan</h3>
-                        <p class="text-sm text-slate-400 max-w-sm mx-auto">Type any item above to get instant disposal rules and view interactive Google Maps shop directions.</p>
+                        <p class="text-sm text-slate-400 max-w-sm mx-auto">Type any item above to get instant disposal rules and view interactive shop directions.</p>
                     </div>
 
                     <div id="resultContent" class="hidden">
@@ -121,30 +121,26 @@
                 </div>
             </div>
 
-            <!-- Column 2: Live Google Maps Embed Frame -->
+            <!-- Column 2: Interactive Store Focus Panel -->
             <div class="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-md flex flex-col min-h-[520px]">
                 <div class="flex items-center justify-between mb-3 px-1">
                     <div>
-                        <h3 class="font-bold text-slate-900 dark:text-white text-base">🗺️ Google Maps Live View</h3>
-                        <p id="mapSubtitle" class="text-xs text-slate-500 dark:text-slate-400">Interactive store locator</p>
+                        <h3 class="font-bold text-slate-900 dark:text-white text-base">🗺️ Store Navigation Hub</h3>
+                        <p id="mapSubtitle" class="text-xs text-slate-500 dark:text-slate-400">Click any location to preview</p>
                     </div>
-                    <span class="text-xs bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold px-2.5 py-1 rounded-full">Live Embed</span>
+                    <span class="text-xs bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold px-2.5 py-1 rounded-full">Google Maps Ready</span>
                 </div>
-                <div class="flex-grow w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 relative bg-slate-100 dark:bg-slate-950">
-                    <iframe 
-                        id="googleMapFrame"
-                        class="w-full h-full min-h-[440px] border-0"
-                        loading="lazy"
-                        allowfullscreen
-                        src="https://www.google.com/maps/embed/v1/place?key=&q=Istanbul">
-                    </iframe>
+                <div id="mapPreviewContainer" class="flex-grow w-full rounded-xl border border-slate-200 dark:border-slate-800 p-6 flex flex-col items-center justify-center text-center bg-slate-50 dark:bg-slate-950/50">
+                    <div class="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-2xl mb-3 shadow-xs">📍</div>
+                    <h4 class="font-bold text-slate-700 dark:text-slate-200 text-sm mb-1">Select a Storefront</h4>
+                    <p class="text-xs text-slate-400 max-w-xs">Choose a verified store from the right panel to view direct navigation links and details.</p>
                 </div>
             </div>
 
             <!-- Column 3: Location Sidebar Widget Panel -->
             <div class="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-md flex flex-col min-h-[520px]">
                 <h3 class="font-bold text-slate-900 dark:text-white text-base mb-1">🏢 Verified Storefronts</h3>
-                <p class="text-xs text-slate-400 mb-4">Click any location to load map directions instantly.</p>
+                <p class="text-xs text-slate-400 mb-4">Click any location for instant Google Maps directions.</p>
                 
                 <div id="locationsList" class="flex-grow overflow-y-auto space-y-3 pr-1 max-h-[460px]">
                     <div class="text-center py-20 text-slate-400 text-xs">
@@ -247,7 +243,7 @@
                 document.getElementById('resultTip').innerText = data.tip || "Recycling helps reduce landfill waste.";
                 document.getElementById('mapSubtitle').innerText = `Verified storefronts for ${data.item || input}`;
 
-                renderLocations(mapData.locations, data.item || input);
+                renderLocations(mapData.locations);
                 addEcoPoints(15);
 
             } catch (error) {
@@ -258,7 +254,7 @@
             }
         }
 
-function renderLocations(locations, itemName) {
+        function renderLocations(locations) {
             const listContainer = document.getElementById('locationsList');
             listContainer.innerHTML = '';
 
@@ -267,17 +263,13 @@ function renderLocations(locations, itemName) {
                 return;
             }
 
-            // Default map view to the first location using the keyless embed format
-            const firstLocQuery = encodeURIComponent(`${locations[0].name} ${locations[0].address}`);
-            document.getElementById('googleMapFrame').src = `https://www.google.com/maps?q=${firstLocQuery}&output=embed`;
+            // Auto-preview the first location in the center panel
+            previewLocation(locations[0]);
 
             locations.forEach((loc, index) => {
                 const searchTarget = loc.search_query || `${loc.name} ${loc.address}`;
                 const encodedSearch = encodeURIComponent(searchTarget);
-                // Direct Google Maps navigation URL for new tab
                 const gMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodedSearch}`;
-                // Universal keyless embed URL for the iframe view
-                const embedUrl = `https://www.google.com/maps?q=${encodedSearch}&output=embed`;
 
                 const card = document.createElement('div');
                 card.className = "bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 hover:border-emerald-500 dark:hover:border-emerald-500/50 p-3.5 rounded-xl transition cursor-pointer group";
@@ -297,16 +289,38 @@ function renderLocations(locations, itemName) {
                     </div>
                 `;
 
-                // Clicking card switches map embed view to this specific store instantly
                 card.onclick = (e) => {
                     if (e.target.tagName === 'A') return;
-                    document.getElementById('googleMapFrame').src = embedUrl;
+                    previewLocation(loc);
                 };
 
                 listContainer.appendChild(card);
             });
         }
-        
+
+        function previewLocation(loc) {
+            const searchTarget = loc.search_query || `${loc.name} ${loc.address}`;
+            const encodedSearch = encodeURIComponent(searchTarget);
+            const gMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodedSearch}`;
+
+            const previewContainer = document.getElementById('mapPreviewContainer');
+            previewContainer.className = "bg-white dark:bg-slate-900 border border-emerald-500/30 rounded-xl p-6 shadow-inner flex flex-col justify-between text-left transition-all";
+            previewContainer.innerHTML = `
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 px-2.5 py-1 rounded-full">Active Store Selected</span>
+                        <span class="text-xs text-slate-400">Verified Location</span>
+                    </div>
+                    <h4 class="font-extrabold text-slate-900 dark:text-white text-base mb-1">${loc.name}</h4>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-1">📍 ${loc.address}</p>
+                    <p class="text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-950 p-3 rounded-lg border border-slate-100 dark:border-slate-800 leading-relaxed mb-4">${loc.handling}</p>
+                </div>
+                <a href="${gMapsUrl}" target="_blank" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs py-3 rounded-xl transition shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 cursor-pointer">
+                    🗺️ Open Turn-by-Turn Directions in Google Maps
+                </a>
+            `;
+        }
+
         document.getElementById('itemInput').addEventListener('keypress', function(e) {
             if (e.key === 'Enter') analyzeItem();
         });
