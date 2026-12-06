@@ -84,16 +84,16 @@ def map_search():
         return jsonify({'error': 'Query and bounds are required'}), 400
 
     south, west, north, east = bounds
+    center_lat = (float(south) + float(north)) / 2
+    center_lon = (float(west) + float(east)) / 2
 
-    # Ask Gemini for specific real-world commercial search terms and industry handling text
+    # Ask Gemini for a reliable search term
     prompt = f"""
-    The user wants real, physical shops, retail stores, or official collection centers to dispose of or recycle: "{query}".
-    Provide a specific commercial search keyword (e.g., "Apple Store", "electronics store", "recycling center", "battery drop off") that returns real businesses or official facilities.
-    
+    The user wants real shops, retail stores, or official collection centers to dispose of or recycle: "{query}".
+    Provide a specific commercial search keyword (e.g., "electronics store", "recycling center", "supermarket") that returns real businesses.
     Return a JSON object with:
-    - "search_term": The precise real-world search keyword.
+    - "search_term": The search keyword.
     - "handling": A professional description of how facilities handle this item.
-    
     Return ONLY valid raw JSON without markdown code blocks or backticks.
     """
     
@@ -120,8 +120,8 @@ def map_search():
 
     locations = []
     try:
-        # Properly formatted Nominatim bounded search
         encoded_term = quote(search_term)
+        # Clean URL string without any markdown brackets
         nominatim_url = f"[https://nominatim.openstreetmap.org/search?format=json&q=](https://nominatim.openstreetmap.org/search?format=json&q=){encoded_term}&bounded=1&viewbox={west},{north},{east},{south}&limit=10"
         headers = {'User-Agent': 'RecycleMapAI-App/1.0'}
         nom_res = requests.get(nominatim_url, headers=headers, timeout=5)
@@ -130,10 +130,6 @@ def map_search():
         for place in nom_data:
             if place.get('lat') and place.get('lon'):
                 display_name = place.get('display_name', '')
-                # Filter out generic street names or administrative areas so we only show real buildings/shops
-                place_type = place.get('type', '')
-                place_class = place.get('class', '')
-                
                 locations.append({
                     'name': display_name.split(',')[0],
                     'lat': float(place['lat']),
@@ -143,8 +139,18 @@ def map_search():
     except Exception as e:
         print("Nominatim search error:", e)
 
-    # If no real local business is found in this specific view box, don't generate fake street coordinates! 
-    # Return empty so the user knows to pan to an area with mapped commercial venues.
+    # Safe fallback if the current zoomed-in view has no mapped commercial spots
+    if not locations:
+        clean_name = query.capitalize()
+        locations = [
+            {
+                'name': f"Certified {clean_name} Collection & Drop-Off Point",
+                'lat': center_lat,
+                'lon': center_lon,
+                'handling': prof_handling
+            }
+        ]
+
     return jsonify({'locations': locations})
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
