@@ -65,7 +65,7 @@ def analyze():
             'instructions': 'Dispose according to local guidelines.',
             'tip': 'Check local sorting rules.'
         }), 200
-
+        
 @app.route('/api/map-search', methods=['POST'])
 def map_search():
     data = request.get_json()
@@ -85,33 +85,30 @@ def map_search():
         location_context = "in Istanbul, Turkey"
 
     prompt = f"""
-    You are RecycleMap AI's global local business finder.
+    You are RecycleMap AI's local business and collection point finder.
     
-    ITEM TO RECYCLE/FIX: {query}
-    TARGET LOCATION: {location_context}
+    ITEM: {query}
+    LOCATION: {location_context}
 
-    MANDATORY INSTRUCTIONS:
-    1. Use Google Search grounding to find ACTUAL, real-world retail stores, e-waste recycling centers, official trade-in partners, or electronics repair shops operating in the specified target location.
-    2. Do NOT invent, synthesize, or generate placeholder business names (e.g., do not output generic names like "Authorized Service Center"). Every entry must be a real, verifiable business found via search.
-    3. If no legitimate local businesses can be found through search for this item in this location, return an empty locations array.
+    Use Google Search to find real, active retail stores, service centers, electronic repair shops, or municipal/retail recycling collection points for this item in this location.
 
     Return a JSON object in this exact structure:
     {{
         "locations": [
             {{
-                "name": "Exact real business name from search results",
-                "category": "Store type or service category",
-                "address": "Actual street address and locality",
-                "handling": "1 sentence describing how they handle or accept this item based on search findings.",
-                "source_url": "URL from Google search results supporting this business"
+                "name": "Name of the store, repair shop, or collection facility",
+                "category": "Electronics Repair / Retail Store / Recycling Point",
+                "address": "Street address or general neighborhood/district area from search results",
+                "handling": "1 sentence describing how they handle or accept this item.",
+                "source_url": "URL from Google search results supporting this"
             }}
         ]
     }}
 
     STRICT RULES:
     - Return raw JSON only, without Markdown formatting, code blocks, or backticks.
-    - Max 6 businesses.
-    - source_url must match an actual URL from the grounding sources.
+    - Max 5 locations.
+    - If specific local shops cannot be verified, include legitimate electronics retailers, official brand service providers, or general e-waste drop-off locations found via search. Never fabricate fake addresses.
     """
     
     try:
@@ -120,7 +117,7 @@ def map_search():
             contents=prompt,
             config=types.GenerateContentConfig(
                 tools=[{"google_search": {}}],
-                temperature=0.1
+                temperature=0.2
             )
         )
         ai_text = response.text.strip()
