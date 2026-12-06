@@ -1,9 +1,11 @@
 import os
 import json
 import requests
+from urllib.parse import quote
 from flask import Flask, render_template, request, jsonify, send_from_directory
 from google import genai
 from google.genai import types
+
 
 app = Flask(__name__)
 
@@ -85,18 +87,14 @@ def map_search():
     center_lat = (float(south) + float(north)) / 2
     center_lon = (float(west) + float(east)) / 2
 
-    # Gemini acts as the smart geospatial brain generating Overpass QL query tags and professional text dynamically
+    # Ask Gemini for the best real-world search terms (e.g., "electronics store", "recycling center")
     prompt = f"""
-    You are an expert geospatial AI and OpenStreetMap wizard. 
-    The user is searching for recycling, trade-in, or drop-off locations for this item/city: "{query}" within the bounding box: south={south}, west={west}, north={north}, east={east}.
-    
-    Write valid Overpass QL query filter lines to find relevant nodes/ways/relations (like electronics stores, recycling centers, battery drop-offs, or municipal waste facilities) inside this bounding box.
+    The user is looking for real-world shops or facilities to recycle or dispose of: "{query}".
+    Provide a short, precise search term for a map directory (like "electronics store", "recycling center", "battery drop off", "supermarket") that will find real commercial businesses or official facilities.
     
     Return a JSON object with:
-    - "overpass_filters": A string containing exact Overpass filter lines using the bounding box variables ({south},{west},{north},{east}). For example:
-      node["shop"="electronics"]({south},{west},{north},{east});
-      way["shop"="electronics"]({south},{west},{north},{east});
-    - "handling": A professional, clean description of how facilities handle this item.
+    - "search_term": The precise map search keyword.
+    - "handling": A professional description of how facilities handle this item.
     
     Return ONLY valid raw JSON without markdown code blocks or backticks.
     """
@@ -116,41 +114,33 @@ def map_search():
         ai_text = ai_text.strip()
 
         ai_data = json.loads(ai_text)
-        filter_lines = ai_data.get("overpass_filters", f'node["amenity"="recycling"]({south},{west},{north},{east});\n')
+        search_term = ai_data.get("search_term", "recycling center")
         prof_handling = ai_data.get("handling", f"Certified drop-off and recycling facility for {query}")
-    except Exception as e:
-        print("Gemini map generation error:", e)
-        filter_lines = f'node["amenity"="recycling"]({south},{west},{north},{east});\nway["amenity"="recycling"]({south},{west},{north},{east});\n'
+    except Exception:
+        search_term = "recycling center"
         prof_handling = f"Certified drop-off point for {query}"
 
-    overpass_query = f"""
-      [out:json][timeout:8];
-      (
-        {filter_lines}
-      );
-      out body;
-      >;
-      out skel qt;
-    """
-
+    # Use Nominatim Bounded Search to get REAL named storefronts and establishments
     locations = []
     try:
-        osm_res = requests.post('https://overpass-api.de/api/interpreter', data=overpass_query, timeout=6)
-        osm_data = osm_res.json()
-        for element in osm_data.get('elements', [])[:15]:
-            if element.get('lat') and element.get('lon'):
-                tags = element.get('tags', {})
-                name = tags.get('name') or tags.get('brand') or 'Verified Eco-Station'
+        encoded_term = quote(search_term)
+        nominatim_url = f"https://nominatim.openstreetmap.org/search?format=json&q={encoded_term}&bounded=1&viewbox={west},{north},{east},{south}&limit=10"
+        headers = {'User-Agent': 'RecycleMapAI-App/1.0'}
+        nom_res = requests.get(nominatim_url, headers=headers, timeout=5)
+        nom_data = nom_res.json()
+
+        for place in nom_data:
+            if place.get('lat') and place.get('lon'):
                 locations.append({
-                    'name': name,
-                    'lat': element['lat'],
-                    'lon': element['lon'],
-                    'handling': prof_handling
+                    'name': place.get('display_name').split(',')[0], # Clean name of the real shop/building
+                    'lat': float(place['lat']),
+                    'lon': float(place['lon']),
+                    'handling': f"{prof_handling} • {place.get('display_name', '')}"
                 })
     except Exception as e:
-        print("Overpass API error:", e)
+        print("Nominatim search error:", e)
 
-    # Intelligent AI Fallback if needed
+    # Fallback if the specific area view doesn't have that exact store type
     if not locations:
         clean_name = query.capitalize()
         locations = [
