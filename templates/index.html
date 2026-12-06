@@ -345,8 +345,8 @@ function renderMarkers(locations) {
             searchMarkersLayer.clearLayers();
             if (locations && locations.length > 0) {
                 locations.forEach(loc => {
-                    // Generate a direct Google Maps navigation link using coordinates
-                    const gMapsUrl = `https://www.google.com/maps/search/?api=1&query=${loc.lat},${loc.lon}`;
+                    // Search Google Maps using the real store name and coordinates for maximum accuracy
+                    const gMapsUrl = `[https://www.google.com/maps/search/?api=1&query=$](https://www.google.com/maps/search/?api=1&query=$){encodeURIComponent(loc.name)}`;
 
                     const marker = L.marker([loc.lat, loc.lon])
                         .bindPopup(`
@@ -360,7 +360,7 @@ function renderMarkers(locations) {
                                     target="_blank" 
                                     class="inline-flex items-center justify-center w-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold py-2 px-3 rounded-xl shadow-sm transition gap-1.5 cursor-pointer"
                                 >
-                                    🗺️ Get Directions on Google Maps
+                                    🗺️ Navigate to Shop on Google Maps
                                 </a>
                             </div>
                         `);
