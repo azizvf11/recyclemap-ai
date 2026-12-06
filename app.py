@@ -84,10 +84,10 @@ def map_search():
     else:
         location_context = "in Istanbul, Turkey"
 
-prompt = f"""
+    prompt = f"""
     You are RecycleMap AI's global local business finder.
     
-    ITEM TO RECYCLE/FIX: {item}
+    ITEM TO RECYCLE/FIX: {query}
     TARGET LOCATION: {location_context}
 
     MANDATORY INSTRUCTIONS:
@@ -114,41 +114,28 @@ prompt = f"""
     - source_url must match an actual URL from the grounding sources.
     """
     
-try:
-    response = client.models.generate_content(
-        model='gemini-3.5-flash-lite',
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            tools=[{"google_search": {}}],
-            temperature=0.1
+    try:
+        response = client.models.generate_content(
+            model='gemini-3.5-flash-lite',
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                tools=[{"google_search": {}}],
+                temperature=0.1
+            )
         )
-    )
-    ai_text = response.text.strip()
-    if ai_text.startswith("```json"):
-        ai_text = ai_text[7:]
-    if ai_text.startswith("```"):
-        ai_text = ai_text[3:]
-    if ai_text.endswith("```"):
-        ai_text = ai_text[:-3]
+        ai_text = response.text.strip()
+        if ai_text.startswith("```json"):
+            ai_text = ai_text[7:]
+        if ai_text.startswith("```"):
+            ai_text = ai_text[3:]
+        if ai_text.endswith("```"):
+            ai_text = ai_text[:-3]
 
-    return jsonify(json.loads(ai_text.strip()))
-except Exception as e:
-    print("Map error:", e)
-    return jsonify({
-        "locations": [
-            {
-                "name": f"Authorized {query.capitalize()} Recycling & Service Center",
-                "category": "Electronics recycling center",
-                "rating": "4.9",
-                "reviews": "(320)",
-                "address": "Barış Mahallesi, Beylikdüzü/İstanbul",
-                "phone": "+90 212 555 0199",
-                "status": "Open now",
-                "handling": f"Official collection and trade-in point for {query}.",
-                "search_query": f"recycling center {query} Beylikdüzü"
-            }
-        ]
-    })
+        return jsonify(json.loads(ai_text.strip()))
+        
+    except Exception as e:
+        print("Map error:", e)
+        return jsonify({"locations": []})
 
 # --------------------------------------------------
 # START SERVER
