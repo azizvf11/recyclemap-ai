@@ -32,12 +32,10 @@ def analyze():
     try:
         prompt = f"""
         The user typed: "{item}" into a smart waste & recycling assistant.
-        Understand their true intent regardless of typos, lowercase, slang, or unusual phrasing.
-        Respond naturally, concisely, and helpfully in this exact JSON format:
+        Respond in this exact JSON format:
         {{
-            "item": "Clean, properly capitalized name of what the user meant",
-            "status": "Natural, realistic disposal verdict (e.g., 'Recyclable', 'E-Waste / Trade-In', 'Compost / Organic', 'Hazardous Waste', 'General Waste')",
-            "map_type": "Choose single best category: 'ewaste', 'hazardous', 'compost', 'recycling', or 'none'",
+            "item": "Clean, properly capitalized name of the item",
+            "status": "Disposal verdict (e.g., 'Recyclable', 'E-Waste / Trade-In', 'Compost / Organic', 'Hazardous Waste')",
             "instructions": "1 short, direct, practical sentence on what to do with it.",
             "tip": "1 brief, genuinely useful environmental or sorting tip."
         }}
@@ -60,36 +58,42 @@ def analyze():
         return jsonify(json.loads(raw_text.strip()))
 
     except Exception as e:
-        print("Error communicating with Gemini:", e)
+        print("Error:", e)
         return jsonify({
             'item': item,
             'status': 'General Waste / Landfill',
-            'map_type': 'recycling',
-            'instructions': 'Could not reach AI classification server. Please dispose according to local guidelines.',
-            'tip': 'Always check local municipal sorting regulations when in doubt.'
+            'instructions': 'Check local municipal guidelines for disposal.',
+            'tip': 'Always check local sorting regulations when in doubt.'
         }), 200
 
 @app.route('/api/map-search', methods=['POST'])
 def map_search():
     data = request.get_json()
     query = data.get('query', '').strip()
+    city = data.get('city', '').strip()
     lat = data.get('lat')
     lon = data.get('lon')
     
     if not query:
         return jsonify({'error': 'Query is required'}), 400
 
-    loc_context = f"near coordinates {lat}, {lon}" if (lat and lon) else "in Istanbul, Turkey"
+    # Determine location context based on user input or GPS
+    if city:
+        location_context = f"in {city}"
+    elif lat and lon:
+        location_context = f"near GPS coordinates {lat}, {lon}"
+    else:
+        location_context = "in Istanbul, Turkey"
 
     prompt = f"""
-    Find 3 real, specific, currently operating local shops, electronics stores, or recycling centers {loc_context} where a person can drop off or recycle: "{query}".
-    Use Google Search to verify real local branches with their exact street addresses.
+    Find 3 real, specific, currently operating local shops, electronics stores, or recycling drop-off centers {location_context} where a person can recycle or drop off: "{query}".
+    Use Google Search to find real businesses with accurate local street addresses.
     
     Return a JSON object with a list called "locations" where each entry has:
-    - "name": Exact real-world shop name (e.g., "MediaMarkt Marmara Park")
-    - "address": Full real local street address and district
+    - "name": Exact real-world shop or center name
+    - "address": Full real street address and district/city
     - "handling": 1 concise sentence on how this location handles the item.
-    - "search_query": Exact name + address for Google Maps directions
+    - "search_query": Exact shop name + city for map directions
     
     Return ONLY valid raw JSON without markdown code blocks or backticks:
     {{
@@ -128,9 +132,9 @@ def map_search():
             'locations': [
                 {
                     "name": f"Authorized {query.capitalize()} Collection Center",
-                    "address": "Metropolitan District, Istanbul",
-                    "handling": f"Official drop-off and evaluation point for {query}.",
-                    "search_query": f"recycling center {query} Istanbul"
+                    "address": f"{city or 'Local District'}",
+                    "handling": f"Official drop-off and recycling point for {query}.",
+                    "search_query": f"recycling center {query} {city}"
                 }
             ]
         })
