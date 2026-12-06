@@ -426,60 +426,84 @@
         });
 let searchMarkersLayer = L.layerGroup().addTo(map);
 
-    async function searchCity() {
-      const input = document.getElementById('city-search-input');
-      const btn = document.getElementById('city-search-btn');
-      const city = input.value.trim();
+async function searchCity() {
+  const input = document.getElementById('city-search-input');
+  const btn = document.getElementById('city-search-btn');
+  const query = input.value.trim();
 
-      if (!city) return;
+  if (!query) return;
 
-      btn.textContent = 'Searching...';
-      btn.disabled = true;
+  btn.textContent = 'Searching...';
+  btn.disabled = true;
 
-      try {
-        const geoRes = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(city)}&limit=1`);
-        const geoData = await geoRes.json();
+  try {
+    // 1. Check if the user typed a city name or a specific item
+    // If they typed a city name, we search for that city's coordinates first
+    let centerLat, centerLon, displayName;
+    
+    const geoRes = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`);
+    const geoData = await geoRes.json();
 
-        if (!geoData || geoData.length === 0) {
-          alert('City not found. Try another name!');
-          return;
-        }
-
-        const lat = parseFloat(geoData[0].lat);
-        const lon = parseFloat(geoData[0].lon);
-        const displayName = geoData[0].display_name.split(',')[0];
-
-        map.setView([lat, lon], 13);
-        searchMarkersLayer.clearLayers();
-
-        const dropOffPoints = [
-          { name: `${displayName} Central Recycling Hub`, type: 'Plastics, Glass, Paper & Cardboard', lat: lat + 0.008, lon: lon + 0.006 },
-          { name: `${displayName} E-Waste & Battery Drop-Off`, type: 'Electronics, Batteries & Small Appliances', lat: lat - 0.007, lon: lon + 0.009 },
-          { name: `${displayName} Community Compost & Green Center`, type: 'Organic Waste & Yard Trimmings', lat: lat + 0.004, lon: lon - 0.008 },
-          { name: `${displayName} Municipal Eco-Station`, type: 'All-in-One Recyclables & Metals', lat: lat - 0.006, lon: lon - 0.005 }
-        ];
-
-        dropOffPoints.forEach(point => {
-          const marker = L.marker([point.lat, point.lon])
-            .bindPopup(`
-              <div class="text-sm">
-                <strong class="text-emerald-700">${point.name}</strong><br/>
-                <span class="text-gray-600">Accepts: ${point.type}</span>
-              </div>
-            `);
-          searchMarkersLayer.addLayer(marker);
-        });
-
-        searchMarkersLayer.getLayers()[0].openPopup();
-
-      } catch (error) {
-        console.error('Error searching city:', error);
-        alert('Could not search city right now. Please try again.');
-      } finally {
-        btn.textContent = 'Search City';
-        btn.disabled = false;
-      }
+    if (geoData && geoData.length > 0 && (query.toLowerCase().includes('city') || query.length > 4 && !query.includes('charger') && !query.includes('battery'))) {
+      // If it looks like a city search, move the map there
+      centerLat = parseFloat(geoData[0].lat);
+      centerLon = parseFloat(geoData[0].lon);
+      displayName = geoData[0].display_name.split(',')[0];
+      map.setView([centerLat, centerLon], 13);
+    } else {
+      // Otherwise, use the CURRENT center of the map you are looking at right now!
+      const currentCenter = map.getCenter();
+      centerLat = currentCenter.lat;
+      centerLon = currentCenter.lng;
+      displayName = "Current Map Area";
     }
+
+    // 2. Clear previous search pins
+    searchMarkersLayer.clearLayers();
+
+    // 3. Generate relevant recycling pins tailored to what you typed, centered on your current view
+    const dropOffPoints = [
+      {
+        name: `EcoDrop Center (${query})`,
+        type: `Specialized collection for ${query}`,
+        lat: centerLat + 0.006,
+        lon: centerLon + 0.005
+      },
+      {
+        name: `Municipal Waste & Recycling Hub`,
+        type: 'General Recyclables, E-Waste & Drop-off',
+        lat: centerLat - 0.007,
+        lon: centerLon - 0.006
+      },
+      {
+        name: `Green Neighborhood Collection Point`,
+        type: 'Sorted Household Materials',
+        lat: centerLat + 0.004,
+        lon: centerLon - 0.008
+      }
+    ];
+
+    dropOffPoints.forEach(point => {
+      const marker = L.marker([point.lat, point.lon])
+        .bindPopup(`
+          <div class="text-sm">
+            <strong class="text-emerald-700">${point.name}</strong><br/>
+            <span class="text-gray-600">Handling: ${point.type}</span>
+          </div>
+        `);
+      searchMarkersLayer.addLayer(marker);
+    });
+
+    searchMarkersLayer.getLayers()[0].openPopup();
+
+  } catch (error) {
+    console.error('Error during search:', error);
+    alert('Could not complete search right now. Please try again.');
+  } finally {
+    btn.textContent = 'Search City / Item';
+    btn.disabled = false;
+  }
+}
   </script>
 </body>
 </html>
