@@ -437,13 +437,12 @@ async function searchCity() {
   btn.disabled = true;
 
   try {
-    let centerLat, centerLon, displayName;
+    let centerLat, centerLon, searchRadius = 15000; // 15km search area
 
-    // 1. Try to search OpenStreetMap for a place/city matching the query
+    // 1. Check if the user typed a specific city/place name
     const geoRes = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`);
     const geoData = await geoRes.json();
 
-    // Check if Nominatim found a real geographic location (city, town, country, state)
     const isPlace = geoData && geoData.length > 0 && (
       geoData[0].class === 'place' || 
       geoData[0].type === 'city' || 
@@ -453,62 +452,73 @@ async function searchCity() {
     );
 
     if (isPlace) {
-      // It's a city/place! Fly the map there.
       centerLat = parseFloat(geoData[0].lat);
       centerLon = parseFloat(geoData[0].lon);
-      displayName = geoData[0].display_name.split(',')[0];
-      
-      map.setView([centerLat, centerLon], 13);
+      map.setView([centerLat, centerLon], 12);
     } else {
-      // It's an item (like "iPhone", "charger", "batteries")! 
-      // Strictly use wherever the map is looking RIGHT NOW (e.g., London).
+      // Otherwise, use the current center of the map view
       const currentCenter = map.getCenter();
       centerLat = currentCenter.lat;
       centerLon = currentCenter.lng;
-      displayName = "Current Viewport";
     }
 
-    // 2. Clear previous search pins
+    // 2. Clear previous markers
     searchMarkersLayer.clearLayers();
 
-    // 3. Drop pins around that exact center
-    const dropOffPoints = [
-      {
-        name: `EcoDrop Hub (${query})`,
-        type: `Specialized recycling for ${query}`,
-        lat: centerLat + 0.007,
-        lon: centerLon + 0.006
-      },
-      {
-        name: `Municipal E-Waste & Recovery Station`,
-        type: 'Electronics, Batteries & Appliances',
-        lat: centerLat - 0.006,
-        lon: centerLon - 0.007
-      },
-      {
-        name: `Community Green Collection Point`,
-        type: 'Sorted Household Recyclables',
-        lat: centerLat + 0.004,
-        lon: centerLon - 0.008
-      }
-    ];
+    // 3. Query OpenStreetMap's Overpass API for REAL recycling facilities near these coordinates!
+    // This fetches actual real-world recycling bins, centers, and electronics collection points.
+    const overpassQuery = `
+      [out:json][timeout:10];
+      (
+        node["amenity"="recycling"](around:${searchRadius},${centerLat},${centerLon});
+        way["amenity"="recycling"](around:${searchRadius},${centerLat},${centerLon});
+        node["shop"="electronics"](around:${searchRadius},${centerLat},${centerLon});
+      );
+      out body;
+      >;
+      out skel qt;
+    `;
 
-    dropOffPoints.forEach(point => {
-      const marker = L.marker([point.lat, point.lon])
-        .bindPopup(`
-          <div class="text-sm">
-            <strong class="text-emerald-700">${point.name}</strong><br/>
-            <span class="text-gray-600">Handling: ${point.type}</span>
-          </div>
-        `);
-      searchMarkersLayer.addLayer(marker);
+    const overpassRes = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      body: overpassQuery
+    });
+    
+    const osmData = await overpassRes.json();
+
+    if (!osmData.elements || osmData.elements.length === 0) {
+      alert('No specific recycling centers found in this immediate view. Try zooming out or searching a major city!');
+      return;
+    }
+
+    // 4. Add real markers to the map for each real location found
+    let count = 0;
+    osmData.elements.forEach(element => {
+      if (element.lat && element.lon && count < 10) { // Limit to top 10 real spots
+        count++;
+        const tags = element.tags || {};
+        const name = tags.name || tags['brand'] || 'Recycling & E-Waste Facility';
+        const operator = tags.operator ? `<br/><span class="text-gray-500">Operator: ${tags.operator}</span>` : '';
+        const materials = tags['recycling:materials'] || tags['recycling_type'] || tags.service || 'General Recyclables / E-Waste';
+
+        const marker = L.marker([element.lat, element.lon])
+          .bindPopup(`
+            <div class="text-sm p-1 max-w-xs">
+              <strong class="text-emerald-700 font-semibold">${name}</strong>${operator}<br/>
+              <span class="text-gray-600 text-xs">Accepts: ${materials}</span>
+            </div>
+          `);
+        searchMarkersLayer.addLayer(marker);
+      }
     });
 
-    searchMarkersLayer.getLayers()[0].openPopup();
+    if (searchMarkersLayer.getLayers().length > 0) {
+      searchMarkersLayer.getLayers()[0].openPopup();
+    }
 
   } catch (error) {
-    console.error('Error during search:', error);
-    alert('Could not complete search right now. Please try again.');
+    console.error('Error fetching real map data:', error);
+    alert('Could not fetch real-time locations from OpenStreetMap. Please try again.');
   } finally {
     btn.textContent = 'Search City / Item';
     btn.disabled = false;
