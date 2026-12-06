@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.onrender.recyclemap_ai.twa",
+        "sha256_cert_fingerprints": ["76:E9:DF:5F:DC:C1:6F:9F:97:E4:8E:B8:3B:EA:63:32:D9:9B:5A:79:25:A8:01:7A:82:FE:FC:57:52:2A:4B:B5"]
+      }
+    }]

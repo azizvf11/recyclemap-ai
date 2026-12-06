@@ -17,6 +17,10 @@ def index():
 def serve_manifest():
     return send_from_directory('.', 'manifest.json')
 
+@app.route('/.well-known/assetlinks.json')
+def serve_assetlinks():
+    return send_from_directory('.', 'assetlinks.json')
+
 @app.route('/api/analyze', methods=['POST'])
 def analyze():
     data = request.get_json()
