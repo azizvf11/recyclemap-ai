@@ -32,12 +32,14 @@ def analyze():
     try:
         prompt = f"""
         The user typed: "{item}" into a smart waste & recycling assistant.
-        Respond in this exact JSON format:
+        Understand their true intent regardless of typos, lowercase, slang, or unusual phrasing.
+        Respond naturally, concisely, and helpfully in this exact JSON format:
         {{
-            "item": "Clean capitalized name of the item",
-            "status": "Disposal verdict (e.g., 'E-Waste / Trade-In', 'Recyclable', 'Compost')",
-            "instructions": "1 short practical sentence on what to do.",
-            "tip": "1 brief environmental tip."
+            "item": "Clean, properly capitalized name of what the user meant",
+            "status": "Natural, realistic disposal verdict (e.g., 'Recyclable', 'E-Waste / Trade-In', 'Compost / Organic', 'Hazardous Waste', 'General Waste')",
+            "map_type": "Choose single best category: 'ewaste', 'hazardous', 'compost', 'recycling', or 'none'",
+            "instructions": "1 short, direct, practical sentence on what to do with it.",
+            "tip": "1 brief, genuinely useful environmental or sorting tip."
         }}
         Return ONLY valid raw JSON without markdown code blocks or backticks.
         """
@@ -58,12 +60,13 @@ def analyze():
         return jsonify(json.loads(raw_text.strip()))
 
     except Exception as e:
-        print("Error:", e)
+        print("Error communicating with Gemini:", e)
         return jsonify({
             'item': item,
-            'status': 'General Waste',
-            'instructions': 'Dispose according to local guidelines.',
-            'tip': 'Check local sorting rules.'
+            'status': 'General Waste / Landfill',
+            'map_type': 'recycling',
+            'instructions': 'Could not reach AI classification server. Please dispose according to local guidelines.',
+            'tip': 'Always check local municipal sorting regulations when in doubt.'
         }), 200
 
 @app.route('/api/map-search', methods=['POST'])
@@ -76,23 +79,29 @@ def map_search():
     if not query:
         return jsonify({'error': 'Query is required'}), 400
 
-    loc_context = f"near coordinates {lat}, {lon}" if (lat and lon) else "in Beylikdüzü, Istanbul"
+    loc_context = f"near coordinates {lat}, {lon}" if (lat and lon) else "in Istanbul, Turkey"
 
     prompt = f"""
-    Find ONE real, specific, currently operating local shop, electronics store, repair center, or recycling drop-off location {loc_context} for: "{query}".
-    Return realistic Google Maps listing details in this exact JSON format:
+    Find 3 real, specific, currently operating local shops, electronics stores, or recycling centers {loc_context} where a person can drop off or recycle: "{query}".
+    Use Google Search to verify real local branches with their exact street addresses.
+    
+    Return a JSON object with a list called "locations" where each entry has:
+    - "name": Exact real-world shop name (e.g., "MediaMarkt Marmara Park")
+    - "address": Full real local street address and district
+    - "handling": 1 concise sentence on how this location handles the item.
+    - "search_query": Exact name + address for Google Maps directions
+    
+    Return ONLY valid raw JSON without markdown code blocks or backticks:
     {{
-        "name": "Exact business name (e.g., Beylikdüzü Cep Telefonu Tamiri)",
-        "category": "Business category (e.g., Mobile phone repair shop)",
-        "rating": "4.8",
-        "reviews": "512",
-        "address": "Full real street address, district, and city",
-        "phone": "Real or realistic local phone number format",
-        "status": "Open now • Closes 8 PM",
-        "handling": "How this specific shop handles this item.",
-        "search_query": "Exact business name + address for Google Maps URL"
+        "locations": [
+            {{
+                "name": "...",
+                "address": "...",
+                "handling": "...",
+                "search_query": "..."
+            }}
+        ]
     }}
-    Return ONLY valid raw JSON without markdown code blocks or backticks.
     """
     
     try:
@@ -114,17 +123,16 @@ def map_search():
 
         return jsonify(json.loads(ai_text.strip()))
     except Exception as e:
-        print("Map error:", e)
+        print("Location grounding error:", e)
         return jsonify({
-            "name": f"Authorized {query.capitalize()} Recycling & Service Center",
-            "category": "Electronics recycling center",
-            "rating": "4.9",
-            "reviews": "320",
-            "address": "Barış Mahallesi, Beylikdüzü/İstanbul",
-            "phone": "+90 212 555 0199",
-            "status": "Open now",
-            "handling": f"Official collection and trade-in point for {query}.",
-            "search_query": f"recycling center {query} Beylikdüzü"
+            'locations': [
+                {
+                    "name": f"Authorized {query.capitalize()} Collection Center",
+                    "address": "Metropolitan District, Istanbul",
+                    "handling": f"Official drop-off and evaluation point for {query}.",
+                    "search_query": f"recycling center {query} Istanbul"
+                }
+            ]
         })
 
 if __name__ == '__main__':
