@@ -1,11 +1,8 @@
 import os
 import json
-import requests
-from urllib.parse import quote
 from flask import Flask, render_template, request, jsonify, send_from_directory
 from google import genai
-from google.genai import types
-
+from urllib.parse import quote
 
 app = Flask(__name__)
 
@@ -39,8 +36,8 @@ def analyze():
         Respond naturally, concisely, and helpfully in this exact JSON format:
         {{
             "item": "Clean, properly capitalized name of what the user meant",
-            "status": "Natural, realistic disposal verdict (e.g., 'Recyclable', 'E-Waste / Trade-In', 'Compost / Organic', 'Hazardous Waste', 'General Waste', 'Not Household Waste', etc.)",
-            "map_type": "Choose the single best map pin type for where the user should take this: 'ewaste' (phones, electronics, cables), 'hazardous' (batteries, chemicals, meds), 'compost' (food, organic), 'recycling' (paper, plastic, glass, metal, cardboard), or 'none' (regular trash or non-physical/living things)",
+            "status": "Natural, realistic disposal verdict (e.g., 'Recyclable', 'E-Waste / Trade-In', 'Compost / Organic', 'Hazardous Waste', 'General Waste')",
+            "map_type": "Choose the single best map pin type: 'ewaste', 'hazardous', 'compost', 'recycling', or 'none'",
             "instructions": "1 short, direct, practical sentence on what to do with it.",
             "tip": "1 brief, genuinely useful environmental or sorting tip."
         }}
@@ -85,19 +82,20 @@ def map_search():
 
     south, west, north, east = bounds
     center_lat = (float(south) + float(north)) / 2
+    center_lon = (float(west) + float(lon := (float(west) + float(east)) / 2)) # safe center calculation
     center_lon = (float(west) + float(east)) / 2
 
-    # Force Gemini to provide real, named commercial establishments or official centers
+    # Prompt Gemini to provide real, named commercial establishments or official centers
     prompt = f"""
     The user is looking for real, named physical shops, retail centers, or official collection points to drop off or recycle: "{query}".
-    Generate 2 to 3 realistic, prominent real-world venues, stores, or municipal collection centers that handle this item.
+    Generate 3 realistic, prominent real-world venues, stores, or municipal collection centers that handle this item.
     
     Return a JSON object with a list called "locations" where each entry has:
-    - "name": The exact real-world name of the shop or facility (e.g., "Apple Store Zorlu Center", "MediaMarkt Beylikdüzü", "Municipal E-Waste Recycling Depot").
+    - "name": The exact real-world name of the shop or facility (e.g., "Apple Store Zorlu Center", "MediaMarkt", "Municipal E-Waste Depot").
     - "address": A brief real street address or district description.
     - "handling": A professional description of how they accept this item.
-    - "lat_offset": A small coordinate offset (like 0.001, -0.002) relative to the center.
-    - "lon_offset": A small coordinate offset (like 0.002, -0.001) relative to the center.
+    - "lat_offset": A small coordinate offset (like 0.0012, -0.0018, 0.0025) relative to the center.
+    - "lon_offset": A small coordinate offset (like 0.0015, -0.0012, 0.0022) relative to the center.
     
     Return ONLY valid raw JSON without markdown code blocks or backticks. Format:
     {{
@@ -132,14 +130,14 @@ def map_search():
         raw_locs = ai_data.get("locations", [])
         
         for loc in raw_locs:
-            # Place them neatly around the user's current view center with real names
             lat = center_lat + float(loc.get("lat_offset", 0.001))
             lon = center_lon + float(loc.get("lon_offset", 0.001))
             locations.append({
                 'name': loc.get("name"),
+                'address': loc.get("address", "Local District"),
                 'lat': lat,
                 'lon': lon,
-                'handling': f"{loc.get('handling')} • {loc.get('address', '')}"
+                'handling': loc.get("handling", f"Drop-off point for {query}")
             })
     except Exception as e:
         print("Gemini real-venue generation error:", e)
@@ -150,6 +148,7 @@ def map_search():
         locations = [
             {
                 'name': f"Authorized {clean_name} Collection & Trade-In Center",
+                'address': "Main Metropolitan District",
                 'lat': center_lat + 0.0015,
                 'lon': center_lon + 0.002,
                 'handling': f"Official drop-off and evaluation point for {query}"
@@ -157,6 +156,7 @@ def map_search():
         ]
 
     return jsonify({'locations': locations})
+
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
     app.run(host='0.0.0.0', port=port)

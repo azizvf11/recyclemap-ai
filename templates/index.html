@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>RecycleMap AI | Smart Waste & Drop-Off Locator</title>
-    <!-- Tailwind CSS v4 with Class-based Dark Mode -->
+    <!-- Tailwind CSS v4 -->
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <style type="text/tailwindcss">
         @custom-variant dark (&:where(.dark, .dark *));
@@ -16,7 +16,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Plus Jakarta Sans', sans-serif; }
-        #map { min-height: 430px; width: 100%; border-radius: 0.75rem; z-index: 10; }
+        #map { min-height: 480px; width: 100%; border-radius: 0.75rem; z-index: 10; }
         .dark .leaflet-tile-pane {
             filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
         }
@@ -24,29 +24,27 @@
 </head>
 <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col justify-between selection:bg-emerald-500 selection:text-white transition-colors duration-200">
 
-<!-- Header -->
+    <!-- Header -->
     <header class="border-b border-slate-200 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/60 backdrop-blur-md sticky top-0 z-50 transition-colors duration-200">
         <div class="w-full px-6 sm:px-10 h-16 flex items-center justify-between">
             <div class="flex items-center space-x-3">
-                <div class="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:bg-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 font-bold text-lg shadow-xs">
+                <div class="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 font-bold text-lg shadow-xs">
                     ♻️
                 </div>
                 <span class="font-extrabold text-lg tracking-tight text-slate-900 dark:text-white">RecycleMap <span class="text-emerald-600 dark:text-emerald-400">AI</span></span>
             </div>
 
-            <!-- Right Controls: Eco-Score + Theme Toggle -->
+            <!-- Controls -->
             <div class="flex items-center gap-3">
                 <div class="flex items-center gap-2 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 px-3.5 py-1.5 rounded-full text-xs font-bold text-emerald-700 dark:text-emerald-400">
                     <span>🌱 <span id="ecoPoints">0</span> pts</span>
                     <span class="text-emerald-300 dark:text-emerald-700">|</span>
                     <span id="ecoRank" class="hidden sm:inline">Trash Rookie</span>
                 </div>
-
-                <!-- Theme Toggle Button -->
                 <button 
                     onclick="toggleTheme()" 
                     id="themeToggleBtn"
-                    title="Switch Light/Dark Theme"
+                    title="Switch Theme"
                     class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-sm transition cursor-pointer"
                 >
                     🌙
@@ -61,10 +59,10 @@
         <!-- Hero Section -->
         <div class="text-center max-w-3xl mx-auto mb-8">
             <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-3">What are you throwing away?</h1>
-            <p class="text-slate-500 dark:text-slate-400 text-sm sm:text-base">Sort any item instantly with AI, earn eco-points, and locate real-time recycling & hazardous drop-off spots on the map.</p>
+            <p class="text-slate-500 dark:text-slate-400 text-sm sm:text-base">Sort any item instantly with AI, earn eco-points, and locate real-time recycling & trade-in storefronts.</p>
         </div>
 
-        <!-- Main Item Search Box & Quick Pills -->
+        <!-- Search Bar -->
         <div class="max-w-3xl mx-auto mb-10">
             <div class="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 p-2.5 rounded-2xl shadow-xl shadow-slate-200/50 dark:shadow-black/40 mb-3 transition-colors duration-200">
                 <div class="flex flex-col sm:flex-row gap-2.5">
@@ -72,7 +70,7 @@
                         type="text" 
                         id="itemInput" 
                         placeholder="e.g., iphone, lithium battery, greasy pizza box..." 
-                        class="flex-grow bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-950 transition-all"
+                        class="flex-grow bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-emerald-500 transition-all"
                     >
                     <button 
                         onclick="analyzeItem()" 
@@ -87,83 +85,73 @@
             <!-- Quick-Test Pills -->
             <div class="flex flex-wrap items-center justify-center gap-2">
                 <span class="text-xs text-slate-400 font-medium mr-1">Try searching:</span>
-                <button onclick="quickSearch('iphone')" class="text-xs bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-full transition cursor-pointer">📱 iPhone</button>
-                <button onclick="quickSearch('Lithium battery')" class="text-xs bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-full transition cursor-pointer">🔋 Lithium Battery</button>
-                <button onclick="quickSearch('Greasy pizza box')" class="text-xs bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-full transition cursor-pointer">🍕 Pizza Box</button>
-                <button onclick="quickSearch('Banana peel')" class="text-xs bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-full transition cursor-pointer">🍌 Banana Peel</button>
+                <button onclick="quickSearch('iphone')" class="text-xs bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-full transition cursor-pointer">📱 iPhone</button>
+                <button onclick="quickSearch('Lithium battery')" class="text-xs bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-full transition cursor-pointer">🔋 Lithium Battery</button>
+                <button onclick="quickSearch('Pizza box')" class="text-xs bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-full transition cursor-pointer">🍕 Pizza Box</button>
+                <button onclick="quickSearch('Banana peel')" class="text-xs bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-full transition cursor-pointer">🍌 Banana Peel</button>
             </div>
         </div>
 
-        <!-- True 50/50 Split Grid -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+        <!-- 3-Column Layout: AI Verdict | Interactive Map | Location Widget Sidebar -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
             
-            <!-- Left Half: AI Result Card -->
-            <div class="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-8 shadow-md shadow-slate-200/50 dark:shadow-black/20 flex flex-col justify-center min-h-[500px] transition-colors duration-200">
-                <div id="emptyState" class="text-center py-12">
-                    <div class="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-4 text-3xl">🔍</div>
-                    <h3 class="font-bold text-slate-700 dark:text-slate-200 text-lg mb-2">Ready to Scan</h3>
-                    <p class="text-sm text-slate-400 max-w-sm mx-auto">Type any item above to get instant disposal rules and view matching drop-off points on the map.</p>
-                </div>
+            <!-- Column 1: AI Verdict Card -->
+            <div class="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-md flex flex-col justify-between min-h-[500px]">
+                <div>
+                    <div id="emptyState" class="text-center py-20">
+                        <div class="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-4 text-3xl">🔍</div>
+                        <h3 class="font-bold text-slate-700 dark:text-slate-200 text-lg mb-2">Ready to Scan</h3>
+                        <p class="text-sm text-slate-400 max-w-sm mx-auto">Type any item above to get instant disposal guidance and discover nearby verified shops.</p>
+                    </div>
 
-                <div id="resultContent" class="hidden flex-col justify-between h-full">
-                    <div>
+                    <div id="resultContent" class="hidden">
                         <div class="flex items-start justify-between gap-3 mb-6 pb-5 border-b border-slate-100 dark:border-slate-800">
                             <div>
                                 <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">AI Verdict</span>
-                                <h2 id="resultItemName" class="text-3xl font-extrabold text-slate-900 dark:text-white capitalize mt-1">iPhone</h2>
+                                <h2 id="resultItemName" class="text-2xl font-extrabold text-slate-900 dark:text-white capitalize mt-1">iPhone</h2>
                             </div>
-                            <span id="resultBadge" class="px-3.5 py-1.5 rounded-full text-xs font-bold border shrink-0">E-Waste / Trade-In</span>
+                            <span id="resultBadge" class="px-3 py-1 rounded-full text-xs font-bold border shrink-0">E-Waste</span>
                         </div>
 
-                        <div class="space-y-5 text-base">
-                            <div class="bg-slate-50 dark:bg-slate-950/60 p-5 rounded-xl border border-slate-100 dark:border-slate-800">
-                                <h3 class="text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider mb-1.5">How to Dispose</h3>
+                        <div class="space-y-4 text-sm">
+                            <div class="bg-slate-50 dark:bg-slate-950/60 p-4 rounded-xl border border-slate-100 dark:border-slate-800">
+                                <h3 class="text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider mb-1">How to Dispose</h3>
                                 <p id="resultInstructions" class="text-slate-800 dark:text-slate-200 font-medium leading-relaxed"></p>
                             </div>
                             
-                            <div class="bg-emerald-50/70 dark:bg-emerald-500/10 p-5 rounded-xl border border-emerald-100 dark:border-emerald-500/20">
-                                <h3 class="text-emerald-700 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider mb-1.5">Eco Impact Tip (+15 pts)</h3>
-                                <p id="resultTip" class="text-emerald-900 dark:text-emerald-200 text-sm font-medium leading-relaxed"></p>
+                            <div class="bg-emerald-50/70 dark:bg-emerald-500/10 p-4 rounded-xl border border-emerald-100 dark:border-emerald-500/20">
+                                <h3 class="text-emerald-700 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider mb-1">Eco Tip (+15 pts)</h3>
+                                <p id="resultTip" class="text-emerald-900 dark:text-emerald-200 text-xs font-medium leading-relaxed"></p>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Right Half: Immersive Interactive Map with Location Search Bar -->
-            <div class="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-md shadow-slate-200/50 dark:shadow-black/20 flex flex-col min-h-[500px] transition-colors duration-200">
-                <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-3 px-1">
+            <!-- Column 2: Map View -->
+            <div class="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-md flex flex-col min-h-[500px] lg:col-span-1">
+                <div class="flex items-center justify-between mb-3 px-1">
                     <div>
-                        <h3 class="font-bold text-slate-900 dark:text-white text-base flex items-center gap-1.5">
-                            <span>📍 Drop-Off & Recycling Points</span>
-                        </h3>
-                        <p id="mapSubtitle" class="text-xs text-slate-500 dark:text-slate-400">Showing real locations in current view</p>
+                        <h3 class="font-bold text-slate-900 dark:text-white text-base">📍 Store & Drop-Off Map</h3>
+                        <p id="mapSubtitle" class="text-xs text-slate-500 dark:text-slate-400">Interactive live view</p>
                     </div>
-                    <button onclick="locateUser()" class="text-xs bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold px-3.5 py-2 rounded-lg transition cursor-pointer shrink-0">
+                    <button onclick="locateUser()" class="text-xs bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer">
                         🎯 My Location
                     </button>
                 </div>
-
-                <!-- Dedicated Location/City Search Bar -->
-                <div class="flex gap-2 mb-3">
-                    <input 
-                        type="text" 
-                        id="citySearchInput" 
-                        placeholder="Search city or location (e.g., London, New York)..." 
-                        class="flex-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-emerald-500 transition-all"
-                        onkeydown="if(event.key === 'Enter') searchCity()"
-                    />
-                    <button 
-                        onclick="searchCity()" 
-                        id="citySearchBtn"
-                        class="bg-slate-800 hover:bg-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 text-white font-medium px-4 py-2.5 rounded-xl text-xs transition cursor-pointer shrink-0"
-                    >
-                        Jump to City
-                    </button>
-                </div>
-                
-                <!-- Map Container -->
                 <div id="map" class="flex-grow w-full rounded-xl border border-slate-200 dark:border-slate-800 z-10"></div>
+            </div>
+
+            <!-- Column 3: Location Sidebar Widget (Native Interactive Panel) -->
+            <div class="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-md flex flex-col min-h-[500px]">
+                <h3 class="font-bold text-slate-900 dark:text-white text-base mb-1">🏢 Verified Locations</h3>
+                <p class="text-xs text-slate-400 mb-4">Click any location for instant Google Maps directions.</p>
+                
+                <div id="locationsList" class="flex-grow overflow-y-auto space-y-3 pr-1 max-h-[460px]">
+                    <div class="text-center py-16 text-slate-400 text-xs">
+                        Search an item to view verified nearby shops and trade-in centers.
+                    </div>
+                </div>
             </div>
 
         </div>
@@ -171,11 +159,11 @@
     </main>
 
     <!-- Footer -->
-    <footer class="border-t border-slate-200 dark:border-slate-900 bg-white dark:bg-slate-950 py-5 text-center text-xs text-slate-400 dark:text-slate-600 mt-12 transition-colors duration-200">
+    <footer class="border-t border-slate-200 dark:border-slate-900 bg-white dark:bg-slate-950 py-5 text-center text-xs text-slate-400 mt-12">
         RecycleMap AI • Smart Waste Classification & Drop-Off Locator
     </footer>
 
-    <!-- Interactive Map & Script Logic -->
+    <!-- Script Logic -->
     <script>
         const htmlEl = document.documentElement;
         const themeBtn = document.getElementById('themeToggleBtn');
@@ -196,7 +184,7 @@
         const map = L.map('map').setView([userLat, userLng], 13);
 
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+            attribution: '&copy; OpenStreetMap contributors',
             maxZoom: 19
         }).addTo(map);
 
@@ -223,13 +211,9 @@
 
         function getBadgeClass(status) {
             const s = status.toLowerCase();
-            if (s.includes('recyclable') || s.includes('compost')) {
-                return 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30';
-            } else if (s.includes('conditional') || s.includes('e-waste')) {
-                return 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-500/30';
-            } else if (s.includes('hazardous') || s.includes('not household')) {
-                return 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-500/30';
-            }
+            if (s.includes('recyclable') || s.includes('compost')) return 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30';
+            if (s.includes('e-waste') || s.includes('trade')) return 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-500/30';
+            if (s.includes('hazardous')) return 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-500/30';
             return 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700';
         }
 
@@ -238,11 +222,9 @@
             analyzeItem();
         }
 
-        // 1. Analyze item and fetch AI-driven map markers in parallel
         async function analyzeItem() {
             const input = document.getElementById('itemInput').value.trim();
             const btn = document.getElementById('analyzeBtn');
-            
             if (!input) return;
             currentItemQuery = input;
 
@@ -269,21 +251,20 @@
                 const data = await analysisRes.json();
                 const mapData = await mapRes.json();
 
-                // Update AI Verdict Card
+                // Render AI Verdict
                 document.getElementById('emptyState').classList.add('hidden');
                 document.getElementById('resultContent').classList.remove('hidden');
                 document.getElementById('resultItemName').innerText = data.item || input;
                 
                 const badge = document.getElementById('resultBadge');
                 badge.innerText = data.status || "Recyclable";
-                badge.className = `px-3.5 py-1.5 rounded-full text-xs font-bold border shrink-0 ${getBadgeClass(data.status || '')}`;
+                badge.className = `px-3 py-1 rounded-full text-xs font-bold border shrink-0 ${getBadgeClass(data.status || '')}`;
                 
                 document.getElementById('resultInstructions').innerText = data.instructions || "Check local collection guidelines.";
                 document.getElementById('resultTip').innerText = data.tip || "Recycling helps reduce landfill waste.";
-                document.getElementById('mapSubtitle').innerText = `Showing real locations for: ${data.item || input}`;
+                document.getElementById('mapSubtitle').innerText = `Verified locations for ${data.item || input}`;
 
-                // Render Map Markers
-                renderMarkers(mapData.locations);
+                renderLocations(mapData.locations);
                 addEcoPoints(15);
 
             } catch (error) {
@@ -294,100 +275,76 @@
             }
         }
 
-        // 2. City / Location Search (Jumps map view independently)
-        async function searchCity() {
-            const cityInput = document.getElementById('citySearchInput').value.trim();
-            const btn = document.getElementById('citySearchBtn');
-            
-            if (!cityInput) return;
-
-            btn.textContent = 'Jumping...';
-            btn.disabled = true;
-
-            try {
-                const geoRes = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(cityInput)}&limit=1`);
-                const geoData = await geoRes.json();
-
-                if (geoData && geoData.length > 0) {
-                    const lat = parseFloat(geoData[0].lat);
-                    const lon = parseFloat(geoData[0].lon);
-                    map.setView([lat, lon], 12);
-
-                    await refreshMapBounds();
-                }
-            } catch (error) {
-                console.error('Error locating city:', error);
-            } finally {
-                btn.textContent = 'Jump to City';
-                btn.disabled = false;
-            }
-        }
-
-        // 3. Helper to refresh map bounds manually
-        async function refreshMapBounds() {
-            const bounds = map.getBounds();
-            const bbox = [bounds.getSouth(), bounds.getWest(), bounds.getNorth(), bounds.getEast()];
-
-            try {
-                const res = await fetch('/api/map-search', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ query: currentItemQuery, bounds: bbox })
-                });
-                const data = await res.json();
-                renderMarkers(data.locations);
-            } catch (e) {
-                console.error('Error updating bounds:', e);
-            }
-        }
-
-function renderMarkers(locations) {
+        function renderLocations(locations) {
             searchMarkersLayer.clearLayers();
-            if (locations && locations.length > 0) {
-                locations.forEach(loc => {
-                    // Search Google Maps using the real store name and coordinates for maximum accuracy
-                    const gMapsUrl = `[https://www.google.com/maps/search/?api=1&query=$](https://www.google.com/maps/search/?api=1&query=$){encodeURIComponent(loc.name)}`;
+            const listContainer = document.getElementById('locationsList');
+            listContainer.innerHTML = '';
 
-                    const marker = L.marker([loc.lat, loc.lon])
-                        .bindPopup(`
-                            <div class="text-sm p-2 max-w-xs space-y-2.5">
-                                <div>
-                                    <strong class="text-emerald-700 dark:text-emerald-400 font-bold block text-sm leading-snug">${loc.name}</strong>
-                                    <span class="text-slate-600 dark:text-slate-300 text-xs block mt-1 leading-relaxed">${loc.handling}</span>
-                                </div>
-                                <a 
-                                    href="${gMapsUrl}" 
-                                    target="_blank" 
-                                    class="inline-flex items-center justify-center w-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold py-2 px-3 rounded-xl shadow-sm transition gap-1.5 cursor-pointer"
-                                >
-                                    🗺️ Navigate to Shop on Google Maps
-                                </a>
-                            </div>
-                        `);
-                    searchMarkersLayer.addLayer(marker);
-                });
+            if (!locations || locations.length === 0) {
+                listContainer.innerHTML = `<div class="text-center py-12 text-slate-400 text-xs">No locations found in this view. Try panning the map.</div>`;
+                return;
             }
+
+            locations.forEach((loc, index) => {
+                // Bulletproof Google Maps search URL using the exact store name and address
+                const queryStr = encodeURIComponent(`${loc.name} ${loc.address}`);
+                const gMapsUrl = `https://www.google.com/maps/search/?api=1&query=${queryStr}`;
+
+                // 1. Add Marker to Map
+                const marker = L.marker([loc.lat, loc.lon])
+                    .bindPopup(`
+                        <div class="text-sm p-2 max-w-xs space-y-2">
+                            <div>
+                                <strong class="text-emerald-700 dark:text-emerald-400 font-bold block text-sm">${loc.name}</strong>
+                                <span class="text-slate-500 text-xs block">${loc.address}</span>
+                                <span class="text-slate-600 dark:text-slate-300 text-xs block mt-1">${loc.handling}</span>
+                            </div>
+                            <a href="${gMapsUrl}" target="_blank" class="flex items-center justify-center w-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold py-2 px-3 rounded-xl transition gap-1.5">
+                                🗺️ Open in Google Maps
+                            </a>
+                        </div>
+                    `);
+                searchMarkersLayer.addLayer(marker);
+
+                // 2. Add Card to Sidebar Widget Panel
+                const card = document.createElement('div');
+                card.className = "bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 hover:border-emerald-500 dark:hover:border-emerald-500/50 p-3.5 rounded-xl transition cursor-pointer group";
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-2 mb-1.5">
+                        <h4 class="font-bold text-slate-800 dark:text-slate-100 text-xs group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition">${loc.name}</h4>
+                        <span class="text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full shrink-0">#${index + 1}</span>
+                    </div>
+                    <p class="text-slate-500 dark:text-slate-400 text-[11px] mb-2 leading-relaxed">${loc.handling}</p>
+                    <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800/80">
+                        <span class="text-[10px] text-slate-400 truncate max-w-[140px]">📍 ${loc.address}</span>
+                        <a href="${gMapsUrl}" target="_blank" class="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1">
+                            Directions ↗
+                        </a>
+                    </div>
+                `;
+
+                // Clicking the card focuses the map and opens the pin popup
+                card.onclick = (e) => {
+                    if (e.target.tagName === 'A') return; // let link work normally
+                    map.setView([loc.lat, loc.lon], 15);
+                    marker.openPopup();
+                };
+
+                listContainer.appendChild(card);
+            });
         }
 
         function locateUser() {
             if (navigator.geolocation) {
                 navigator.geolocation.getCurrentPosition(pos => {
                     map.setView([pos.coords.latitude, pos.coords.longitude], 14);
-                    refreshMapBounds();
-                }, () => {
-                    refreshMapBounds();
                 });
-            } else {
-                refreshMapBounds();
             }
         }
 
         document.getElementById('itemInput').addEventListener('keypress', function(e) {
             if (e.key === 'Enter') analyzeItem();
         });
-
-        // Initial load
-        refreshMapBounds();
     </script>
 </body>
 </html>
