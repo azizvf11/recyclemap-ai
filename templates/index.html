@@ -239,11 +239,14 @@
         }
 
         // 1. Analyze item via Gemini and fetch map markers safely on button click
-        async function analyzeItem() {
+async function analyzeItem() {
             const input = document.getElementById('itemInput').value.trim();
             const btn = document.getElementById('analyzeBtn');
             
-            if (!input) return;
+            if (!input) {
+                alert('Please type an item first!');
+                return;
+            }
             currentItemQuery = input;
 
             btn.disabled = true;
@@ -282,8 +285,10 @@
                 document.getElementById('resultTip').innerText = data.tip || "Recycling helps reduce landfill waste.";
                 document.getElementById('mapSubtitle').innerText = `Showing real locations for: ${data.item || input}`;
 
-                // Render Map Markers
+                // Render Map Markers Immediately
                 renderMarkers(mapData.locations);
+                
+                // Add points and update rank visually right away
                 addEcoPoints(15);
 
             } catch (error) {
