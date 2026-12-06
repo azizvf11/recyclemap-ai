@@ -37,7 +37,7 @@ def analyze():
         {{
             "item": "Clean, properly capitalized name of what the user meant",
             "status": "Natural, realistic disposal verdict (e.g., 'Recyclable', 'E-Waste / Trade-In', 'Compost / Organic', 'Hazardous Waste', 'General Waste')",
-            "map_type": "Choose the single best map pin type: 'ewaste', 'hazardous', 'compost', 'recycling', or 'none'",
+            "map_type": "Choose single best category: 'ewaste', 'hazardous', 'compost', 'recycling', or 'none'",
             "instructions": "1 short, direct, practical sentence on what to do with it.",
             "tip": "1 brief, genuinely useful environmental or sorting tip."
         }}
@@ -70,39 +70,34 @@ def analyze():
             'instructions': 'Could not reach AI classification server. Please dispose according to local guidelines.',
             'tip': 'Always check local municipal sorting regulations when in doubt.'
         }), 200
-        
+
 @app.route('/api/map-search', methods=['POST'])
 def map_search():
     data = request.get_json()
     query = data.get('query', '').strip()
-    bounds = data.get('bounds') # [south, west, north, east]
     
-    if not query or not bounds:
-        return jsonify({'error': 'Query and bounds are required'}), 400
-
-    south, west, north, east = bounds
-    center_lat = (float(south) + float(north)) / 2
-    center_lon = (float(west) + float(east)) / 2
+    if not query:
+        return jsonify({'error': 'Query is required'}), 400
 
     # Prompt Gemini to provide real, named commercial establishments or official centers
     prompt = f"""
-    The user is looking for real, local physical shops, electronics stores, malls, or official collection points to recycle or drop off: "{query}" near Istanbul / Beylikdüzü area.
-    Provide 3 real, well-known specific store names or shopping centers in this region that handle this item (e.g., "Marmara Park", "Beylikdüzü Migros AVM", "MediaMarkt").
+    The user is looking for real physical shops, retail centers, electronics stores, or official collection points to recycle or drop off: "{query}".
+    Generate 3 realistic, prominent real-world venues or stores that handle this item (e.g. MediaMarkt, Apple Store, Migros, municipal recycling depots).
     
     Return a JSON object with a list called "locations" where each entry has:
     - "name": The exact real-world name of the shop or facility.
-    - "search_query": A precise search term to look up its coordinates (e.g., "Marmara Park AVM Esenyurt", "Beylikdüzü Migros").
-    - "address": A brief local street address or district description.
+    - "address": A realistic local street address or district description.
     - "handling": A professional description of how they accept this item.
+    - "search_query": A clean search query string for Google Maps (e.g., "MediaMarkt electronics store", "Apple Store trade in").
     
     Return ONLY valid raw JSON without markdown code blocks or backticks. Format:
     {{
         "locations": [
             {{
                 "name": "...",
-                "search_query": "...",
                 "address": "...",
-                "handling": "..."
+                "handling": "...",
+                "search_query": "..."
             }}
         ]
     }}
@@ -124,52 +119,19 @@ def map_search():
         ai_text = ai_text.strip()
 
         ai_data = json.loads(ai_text)
-        raw_locs = ai_data.get("locations", [])
-        
-        headers = {'User-Agent': 'RecycleMapAI-App/1.0'}
-        for loc in raw_locs:
-            search_str = loc.get("search_query") or loc.get("name")
-            encoded_term = quote(search_str)
-            
-            # Query Nominatim to get the REAL building coordinates for this specific store name
-            nominatim_url = f"[https://nominatim.openstreetmap.org/search?format=json&q=](https://nominatim.openstreetmap.org/search?format=json&q=){encoded_term}&bounded=1&viewbox={west},{north},{east},{south}&limit=1"
-            try:
-                nom_res = requests.get(nominatim_url, headers=headers, timeout=4)
-                nom_data = nom_res.json()
-                if nom_data and len(nom_data) > 0:
-                    place = nom_data[0]
-                    locations.append({
-                        'name': loc.get("name"),
-                        'address': loc.get("address", place.get('display_name', '')),
-                        'lat': float(place['lat']),
-                        'lon': float(place['lon']),
-                        'handling': loc.get("handling", f"Drop-off point for {query}")
-                    })
-            except Exception:
-                pass
-
-            # If nominatim couldn't find exact coordinates within the narrow view, add it with safe nearby fallback offset
-            if not any(l['name'] == loc.get("name") for l in locations):
-                locations.append({
-                    'name': loc.get("name"),
-                    'address': loc.get("address", "Local District"),
-                    'lat': center_lat + 0.002,
-                    'lon': center_lon + 0.003,
-                    'handling': loc.get("handling", f"Drop-off point for {query}")
-                })
+        locations = ai_data.get("locations", [])
     except Exception as e:
-        print("Gemini local-venue generation error:", e)
+        print("Gemini venue generation error:", e)
 
-    # Ultimate fallback if everything else fails
+    # Ultimate fallback if AI generation fails
     if not locations:
         clean_name = query.capitalize()
         locations = [
             {
-                'name': f"Authorized {clean_name} Collection & Trade-In Center",
-                'address': "Main Metropolitan District",
-                'lat': center_lat + 0.0015,
-                'lon': center_lon + 0.002,
-                'handling': f"Official drop-off and evaluation point for {query}"
+                "name": f"Authorized {clean_name} Collection Center",
+                "address": "Main Metropolitan District",
+                "handling": f"Official drop-off and evaluation point for {query}",
+                "search_query": f"recycling center {query}"
             }
         ]
 
