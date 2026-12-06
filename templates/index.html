@@ -437,31 +437,15 @@ async function searchCity() {
   btn.disabled = true;
 
   try {
-    // 1. Check if the user typed a city name or a specific item
-    // If they typed a city name, we search for that city's coordinates first
-    let centerLat, centerLon, displayName;
-    
-    const geoRes = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`);
-    const geoData = await geoRes.json();
+    // ALWAYS use the exact center of the map view you are looking at right now!
+    const currentCenter = map.getCenter();
+    const centerLat = currentCenter.lat;
+    const centerLon = currentCenter.lng;
 
-    if (geoData && geoData.length > 0 && (query.toLowerCase().includes('city') || query.length > 4 && !query.includes('charger') && !query.includes('battery'))) {
-      // If it looks like a city search, move the map there
-      centerLat = parseFloat(geoData[0].lat);
-      centerLon = parseFloat(geoData[0].lon);
-      displayName = geoData[0].display_name.split(',')[0];
-      map.setView([centerLat, centerLon], 13);
-    } else {
-      // Otherwise, use the CURRENT center of the map you are looking at right now!
-      const currentCenter = map.getCenter();
-      centerLat = currentCenter.lat;
-      centerLon = currentCenter.lng;
-      displayName = "Current Map Area";
-    }
-
-    // 2. Clear previous search pins
+    // Clear previous search pins
     searchMarkersLayer.clearLayers();
 
-    // 3. Generate relevant recycling pins tailored to what you typed, centered on your current view
+    // Generate recycling/drop-off pins tailored to what you typed, anchored right to your current viewport
     const dropOffPoints = [
       {
         name: `EcoDrop Center (${query})`,
@@ -500,7 +484,7 @@ async function searchCity() {
     console.error('Error during search:', error);
     alert('Could not complete search right now. Please try again.');
   } finally {
-    btn.textContent = 'Search City / Item';
+    btn.textContent = 'Search Item';
     btn.disabled = false;
   }
 }
