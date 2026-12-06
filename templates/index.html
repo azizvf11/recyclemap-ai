@@ -439,33 +439,42 @@ async function searchCity() {
   try {
     let centerLat, centerLon, displayName;
 
-    // 1. Check if the user typed a city name using OpenStreetMap Nominatim
+    // 1. Try to search OpenStreetMap for a place/city matching the query
     const geoRes = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`);
     const geoData = await geoRes.json();
 
-    // If Nominatim found a valid location (and it looks like a place/city search)
-    if (geoData && geoData.length > 0 && (geoData[0].type === 'city' || geoData[0].type === 'administrative' || geoData[0].importance > 0.4)) {
+    // Check if Nominatim found a real geographic location (city, town, country, state)
+    const isPlace = geoData && geoData.length > 0 && (
+      geoData[0].class === 'place' || 
+      geoData[0].type === 'city' || 
+      geoData[0].type === 'administrative' || 
+      geoData[0].type === 'town' || 
+      geoData[0].type === 'municipality'
+    );
+
+    if (isPlace) {
+      // It's a city/place! Fly the map there.
       centerLat = parseFloat(geoData[0].lat);
       centerLon = parseFloat(geoData[0].lon);
       displayName = geoData[0].display_name.split(',')[0];
       
-      // Smoothly fly the map to that city!
       map.setView([centerLat, centerLon], 13);
     } else {
-      // Otherwise, treat it as an item search (like "iPhone", "charger") and use your CURRENT map view center!
+      // It's an item (like "iPhone", "charger", "batteries")! 
+      // Strictly use wherever the map is looking RIGHT NOW (e.g., London).
       const currentCenter = map.getCenter();
       centerLat = currentCenter.lat;
       centerLon = currentCenter.lng;
-      displayName = "Current Area";
+      displayName = "Current Viewport";
     }
 
     // 2. Clear previous search pins
     searchMarkersLayer.clearLayers();
 
-    // 3. Generate mock recycling drop-off points centered around that location
+    // 3. Drop pins around that exact center
     const dropOffPoints = [
       {
-        name: `${displayName} Eco-Drop Hub (${query})`,
+        name: `EcoDrop Hub (${query})`,
         type: `Specialized recycling for ${query}`,
         lat: centerLat + 0.007,
         lon: centerLon + 0.006
