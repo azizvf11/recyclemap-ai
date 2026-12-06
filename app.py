@@ -84,37 +84,34 @@ def map_search():
     else:
         location_context = "in Istanbul, Turkey"
 
-    prompt = f"""
-    Use Google Search to find 4 or 5 real, currently operating local shops, electronics repair centers, trade-in stores, or recycling drop-off locations {location_context} for: "{query}".
-    Extract accurate real-world listing details for each.
+prompt = f"""
+    You are RecycleMap AI's global local business finder.
     
-    Return a JSON object with a list called "locations" where each entry has:
-    - "name": Exact real-world business name (e.g., "Phone Hospital", "MediaMarkt")
-    - "category": Business category (e.g., "Mobile phone repair shop", "Electronics store")
-    - "rating": Realistic star rating like "4.5" or "4.9"
-    - "reviews": Review count like "(384)"
-    - "address": Full real street address and district
-    - "phone": Local phone number format
-    - "status": Opening status like "Open now • Closes 8 PM"
-    - "handling": 1 sentence on how this shop handles the item.
-    - "search_query": Exact shop name + address for Google Maps directions button
-    
-    Return ONLY valid raw JSON without markdown code blocks or backticks:
+    ITEM TO RECYCLE/FIX: {item}
+    TARGET LOCATION: {location_context}
+
+    MANDATORY INSTRUCTIONS:
+    1. Use Google Search grounding to find ACTUAL, real-world retail stores, e-waste recycling centers, official trade-in partners, or electronics repair shops operating in the specified target location.
+    2. Do NOT invent, synthesize, or generate placeholder business names (e.g., do not output generic names like "Authorized Service Center"). Every entry must be a real, verifiable business found via search.
+    3. If no legitimate local businesses can be found through search for this item in this location, return an empty locations array.
+
+    Return a JSON object in this exact structure:
     {{
         "locations": [
             {{
-                "name": "...",
-                "category": "...",
-                "rating": "...",
-                "reviews": "...",
-                "address": "...",
-                "phone": "...",
-                "status": "...",
-                "handling": "...",
-                "search_query": "..."
+                "name": "Exact real business name from search results",
+                "category": "Store type or service category",
+                "address": "Actual street address and locality",
+                "handling": "1 sentence describing how they handle or accept this item based on search findings.",
+                "source_url": "URL from Google search results supporting this business"
             }}
         ]
     }}
+
+    STRICT RULES:
+    - Return raw JSON only, without Markdown formatting, code blocks, or backticks.
+    - Max 6 businesses.
+    - source_url must match an actual URL from the grounding sources.
     """
     
     try:
