@@ -2,7 +2,7 @@ import os
 import json
 from flask import Flask, render_template, request, jsonify, send_from_directory
 from google import genai
-from urllib.parse import quote
+from google.genai import types
 
 app = Flask(__name__)
 
@@ -45,7 +45,7 @@ def analyze():
         """
 
         response = client.models.generate_content(
-            model='gemini-3.5-flash-lite',
+            model='gemini-2.5-flash',
             contents=prompt,
         )
         
@@ -75,39 +75,39 @@ def analyze():
 def map_search():
     data = request.get_json()
     query = data.get('query', '').strip()
+    lat = data.get('lat')
+    lon = data.get('lon')
     
     if not query:
         return jsonify({'error': 'Query is required'}), 400
 
-    # Prompt Gemini to provide real, named commercial establishments or official centers
+    loc_context = f"near GPS coordinates {lat}, {lon}" if (lat and lon) else "in Istanbul, Turkey"
+
     prompt = f"""
-    The user is looking for real physical shops, retail centers, electronics stores, or official collection points to recycle or drop off: "{query}".
-    Generate 3 realistic, prominent real-world venues or stores that handle this item (e.g. MediaMarkt, Apple Store, Migros, municipal recycling depots).
+    Find the SINGLE closest, real, physical shop, electronics store, or official recycling center {loc_context} where a person can drop off or recycle: "{query}".
+    Use Google Search to verify a real, currently operating local branch with its exact street address. Do NOT return multiple options or results from other cities/countries.
     
-    Return a JSON object with a list called "locations" where each entry has:
-    - "name": The exact real-world name of the shop or facility.
-    - "address": A realistic local street address or district description.
-    - "handling": A professional description of how they accept this item.
-    - "search_query": A clean search query string for Google Maps (e.g., "MediaMarkt electronics store", "Apple Store trade in").
-    
-    Return ONLY valid raw JSON without markdown code blocks or backticks. Format:
+    Return ONLY valid raw JSON without markdown code blocks or backticks:
     {{
         "locations": [
             {{
-                "name": "...",
-                "address": "...",
-                "handling": "...",
-                "search_query": "..."
+                "name": "Exact local branch name (e.g., MediaMarkt Marmara Park)",
+                "address": "Full real local street address and district",
+                "handling": "1 concise sentence on how this specific location accepts the item.",
+                "search_query": "Exact branch name + district for Google Maps"
             }}
         ]
     }}
     """
     
-    locations = []
     try:
         response = client.models.generate_content(
-            model='gemini-3.5-flash-lite',
+            model='gemini-2.5-flash',
             contents=prompt,
+            config=types.GenerateContentConfig(
+                tools=[{"google_search": {}}],
+                temperature=0.1
+            )
         )
         ai_text = response.text.strip()
         if ai_text.startswith("```json"):
@@ -118,24 +118,19 @@ def map_search():
             ai_text = ai_text[:-3]
         ai_text = ai_text.strip()
 
-        ai_data = json.loads(ai_text)
-        locations = ai_data.get("locations", [])
+        return jsonify(json.loads(ai_text))
     except Exception as e:
-        print("Gemini venue generation error:", e)
-
-    # Ultimate fallback if AI generation fails
-    if not locations:
-        clean_name = query.capitalize()
-        locations = [
-            {
-                "name": f"Authorized {clean_name} Collection Center",
-                "address": "Main Metropolitan District",
-                "handling": f"Official drop-off and evaluation point for {query}",
-                "search_query": f"recycling center {query}"
-            }
-        ]
-
-    return jsonify({'locations': locations})
+        print("Location grounding error:", e)
+        return jsonify({
+            'locations': [
+                {
+                    "name": f"Authorized Local Collection Center",
+                    "address": "Metropolitan District",
+                    "handling": f"Official drop-off and evaluation point for {query}",
+                    "search_query": f"recycling center {query}"
+                }
+            ]
+        })
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))

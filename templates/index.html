@@ -52,7 +52,7 @@
         <!-- Hero Section -->
         <div class="text-center max-w-3xl mx-auto mb-8">
             <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-3">What are you throwing away?</h1>
-            <p class="text-slate-500 dark:text-slate-400 text-sm sm:text-base">Sort any item instantly with AI, earn eco-points, and navigate directly to verified local recycling & trade-in storefronts.</p>
+            <p class="text-slate-500 dark:text-slate-400 text-sm sm:text-base">Sort any item instantly with AI, earn eco-points, and get precise turn-by-turn directions to your closest verified local shop.</p>
         </div>
 
         <!-- Search Bar -->
@@ -85,7 +85,7 @@
             </div>
         </div>
 
-        <!-- 3-Column Layout: AI Verdict | Interactive Map View Panel | Location Widget Sidebar -->
+        <!-- 3-Column Layout: AI Verdict | Store Focus Panel | Location Widget Sidebar -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
             
             <!-- Column 1: AI Verdict Card -->
@@ -94,7 +94,7 @@
                     <div id="emptyState" class="text-center py-24">
                         <div class="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-4 text-3xl">🔍</div>
                         <h3 class="font-bold text-slate-700 dark:text-slate-200 text-lg mb-2">Ready to Scan</h3>
-                        <p class="text-sm text-slate-400 max-w-sm mx-auto">Type any item above to get instant disposal rules and view interactive shop directions.</p>
+                        <p class="text-sm text-slate-400 max-w-sm mx-auto">Type any item above to get instant disposal rules and locate your closest verified shop.</p>
                     </div>
 
                     <div id="resultContent" class="hidden">
@@ -121,30 +121,30 @@
                 </div>
             </div>
 
-            <!-- Column 2: Interactive Store Focus Panel -->
+            <!-- Column 2: Store Focus Panel -->
             <div class="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-md flex flex-col min-h-[520px]">
                 <div class="flex items-center justify-between mb-3 px-1">
                     <div>
-                        <h3 class="font-bold text-slate-900 dark:text-white text-base">🗺️ Store Navigation Hub</h3>
-                        <p id="mapSubtitle" class="text-xs text-slate-500 dark:text-slate-400">Click any location to preview</p>
+                        <h3 class="font-bold text-slate-900 dark:text-white text-base">🗺️ Closest Verified Shop</h3>
+                        <p id="mapSubtitle" class="text-xs text-slate-500 dark:text-slate-400">Live GPS Grounded</p>
                     </div>
-                    <span class="text-xs bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold px-2.5 py-1 rounded-full">Google Maps Ready</span>
+                    <span class="text-xs bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold px-2.5 py-1 rounded-full">Top Match</span>
                 </div>
                 <div id="mapPreviewContainer" class="flex-grow w-full rounded-xl border border-slate-200 dark:border-slate-800 p-6 flex flex-col items-center justify-center text-center bg-slate-50 dark:bg-slate-950/50">
                     <div class="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-2xl mb-3 shadow-xs">📍</div>
-                    <h4 class="font-bold text-slate-700 dark:text-slate-200 text-sm mb-1">Select a Storefront</h4>
-                    <p class="text-xs text-slate-400 max-w-xs">Choose a verified store from the right panel to view direct navigation links and details.</p>
+                    <h4 class="font-bold text-slate-700 dark:text-slate-200 text-sm mb-1">Awaiting Scan</h4>
+                    <p class="text-xs text-slate-400 max-w-xs">Scan an item to locate the single best local storefront near you.</p>
                 </div>
             </div>
 
             <!-- Column 3: Location Sidebar Widget Panel -->
             <div class="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-md flex flex-col min-h-[520px]">
-                <h3 class="font-bold text-slate-900 dark:text-white text-base mb-1">🏢 Verified Storefronts</h3>
-                <p class="text-xs text-slate-400 mb-4">Click any location for instant Google Maps directions.</p>
+                <h3 class="font-bold text-slate-900 dark:text-white text-base mb-1">🏢 Destination Details</h3>
+                <p class="text-xs text-slate-400 mb-4">Direct navigation and handling info.</p>
                 
                 <div id="locationsList" class="flex-grow overflow-y-auto space-y-3 pr-1 max-h-[460px]">
                     <div class="text-center py-20 text-slate-400 text-xs">
-                        Search an item above to display real shops and navigation links.
+                        Search an item above to display the exact shop and directions.
                     </div>
                 </div>
             </div>
@@ -211,6 +211,18 @@
             if (!input) return;
 
             btn.disabled = true;
+            btn.innerText = 'Locating GPS...';
+
+            let coords = { lat: null, lon: null };
+            try {
+                const pos = await new Promise((resolve, reject) => {
+                    navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 4000 });
+                });
+                coords = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+            } catch (e) {
+                console.warn("GPS unavailable, defaulting to regional search.");
+            }
+
             btn.innerText = 'Scanning...';
 
             try {
@@ -223,14 +235,13 @@
                     fetch('/api/map-search', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ query: input })
+                        body: JSON.stringify({ query: input, lat: coords.lat, lon: coords.lon })
                     })
                 ]);
 
                 const data = await analysisRes.json();
                 const mapData = await mapRes.json();
 
-                // Render AI Verdict
                 document.getElementById('emptyState').classList.add('hidden');
                 document.getElementById('resultContent').classList.remove('hidden');
                 document.getElementById('resultItemName').innerText = data.item || input;
@@ -241,9 +252,9 @@
                 
                 document.getElementById('resultInstructions').innerText = data.instructions || "Check local collection guidelines.";
                 document.getElementById('resultTip').innerText = data.tip || "Recycling helps reduce landfill waste.";
-                document.getElementById('mapSubtitle').innerText = `Verified storefronts for ${data.item || input}`;
+                document.getElementById('mapSubtitle').innerText = `Closest verified location`;
 
-                renderLocations(mapData.locations);
+                renderLocation(mapData.locations && mapData.locations.length > 0 ? mapData.locations[0] : null);
                 addEcoPoints(15);
 
             } catch (error) {
@@ -254,62 +265,27 @@
             }
         }
 
-        function renderLocations(locations) {
+        function renderLocation(loc) {
             const listContainer = document.getElementById('locationsList');
             listContainer.innerHTML = '';
 
-            if (!locations || locations.length === 0) {
+            if (!loc) {
                 listContainer.innerHTML = `<div class="text-center py-12 text-slate-400 text-xs">No locations found.</div>`;
                 return;
             }
 
-            // Auto-preview the first location in the center panel
-            previewLocation(locations[0]);
-
-            locations.forEach((loc, index) => {
-                const searchTarget = loc.search_query || `${loc.name} ${loc.address}`;
-                const encodedSearch = encodeURIComponent(searchTarget);
-                const gMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodedSearch}`;
-
-                const card = document.createElement('div');
-                card.className = "bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 hover:border-emerald-500 dark:hover:border-emerald-500/50 p-3.5 rounded-xl transition cursor-pointer group";
-                card.innerHTML = `
-                    <div class="flex items-start justify-between gap-2 mb-1">
-                        <h4 class="font-bold text-slate-800 dark:text-slate-100 text-xs group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition">${loc.name}</h4>
-                        <span class="text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full shrink-0">#${index + 1}</span>
-                    </div>
-                    <p class="text-slate-500 dark:text-slate-400 text-[11px] mb-2 leading-relaxed">${loc.handling}</p>
-                    <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800/80">
-                        <span class="text-[10px] text-slate-400 truncate max-w-[150px]">📍 ${loc.address}</span>
-                        <div class="flex items-center gap-2">
-                            <a href="${gMapsUrl}" target="_blank" class="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1">
-                                Directions ↗
-                            </a>
-                        </div>
-                    </div>
-                `;
-
-                card.onclick = (e) => {
-                    if (e.target.tagName === 'A') return;
-                    previewLocation(loc);
-                };
-
-                listContainer.appendChild(card);
-            });
-        }
-
-        function previewLocation(loc) {
             const searchTarget = loc.search_query || `${loc.name} ${loc.address}`;
             const encodedSearch = encodeURIComponent(searchTarget);
             const gMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodedSearch}`;
 
+            // 1. Render Preview Card in Center Panel
             const previewContainer = document.getElementById('mapPreviewContainer');
             previewContainer.className = "bg-white dark:bg-slate-900 border border-emerald-500/30 rounded-xl p-6 shadow-inner flex flex-col justify-between text-left transition-all";
             previewContainer.innerHTML = `
                 <div>
                     <div class="flex items-center justify-between mb-3">
-                        <span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 px-2.5 py-1 rounded-full">Active Store Selected</span>
-                        <span class="text-xs text-slate-400">Verified Location</span>
+                        <span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 px-2.5 py-1 rounded-full">Closest Verified Match</span>
+                        <span class="text-xs text-slate-400">GPS Grounded</span>
                     </div>
                     <h4 class="font-extrabold text-slate-900 dark:text-white text-base mb-1">${loc.name}</h4>
                     <p class="text-xs text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-1">📍 ${loc.address}</p>
@@ -319,6 +295,24 @@
                     🗺️ Open Turn-by-Turn Directions in Google Maps
                 </a>
             `;
+
+            // 2. Render Sidebar Widget Card
+            const card = document.createElement('div');
+            card.className = "bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 p-4 rounded-xl transition";
+            card.innerHTML = `
+                <div class="flex items-start justify-between gap-2 mb-1.5">
+                    <h4 class="font-bold text-slate-800 dark:text-slate-100 text-xs">${loc.name}</h4>
+                    <span class="text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full shrink-0">#1 Match</span>
+                </div>
+                <p class="text-slate-500 dark:text-slate-400 text-[11px] mb-3 leading-relaxed">${loc.handling}</p>
+                <div class="pt-2 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between">
+                    <span class="text-[10px] text-slate-400 truncate max-w-[140px]">📍 ${loc.address}</span>
+                    <a href="${gMapsUrl}" target="_blank" class="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1">
+                        Get Directions ↗
+                    </a>
+                </div>
+            `;
+            listContainer.appendChild(card);
         }
 
         document.getElementById('itemInput').addEventListener('keypress', function(e) {
