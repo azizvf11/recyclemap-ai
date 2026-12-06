@@ -1,0 +1,14 @@
+{
+  "background_color": "#ffffff",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "RecycleMap AI",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "RecycleMap",
+  "start_url": "/https://recyclemap-ai.onrender.com/",
+  "theme_color": "#ffffff",
+  "lang": "en",
+  "id": "recyclemap",
+  "description": "Smart waste classification and recycling map locator."
+}
