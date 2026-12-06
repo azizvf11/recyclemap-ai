@@ -3,6 +3,7 @@ import json
 from flask import Flask, render_template, request, jsonify, send_from_directory
 from google import genai
 from google.genai import types
+from urllib.parse import quote_plus
 
 app = Flask(__name__)
 
@@ -21,51 +22,6 @@ def serve_manifest():
 def serve_assetlinks():
     return send_from_directory('.', 'assetlinks.json')
 
-@app.route('/api/analyze', methods=['POST'])
-def analyze():
-    data = request.get_json()
-    item = data.get('item', '').strip()
-    
-    if not item:
-        return jsonify({'error': 'No item provided'}), 400
-
-    try:
-        prompt = f"""
-        The user typed: "{item}" into a smart waste & recycling assistant.
-        Respond in this exact JSON format:
-        {{
-            "item": "Clean capitalized name of the item",
-            "status": "Disposal verdict (e.g., 'E-Waste / Trade-In', 'Recyclable', 'Compost')",
-            "instructions": "1 short practical sentence on what to do.",
-            "tip": "1 brief environmental tip."
-        }}
-        Return ONLY valid raw JSON without markdown code blocks or backticks.
-        """
-
-        response = client.models.generate_content(
-            model='gemini-3.5-flash-lite',
-            contents=prompt,
-        )
-        
-        raw_text = response.text.strip()
-        if raw_text.startswith("```json"):
-            raw_text = raw_text[7:]
-        if raw_text.startswith("```"):
-            raw_text = raw_text[3:]
-        if raw_text.endswith("```"):
-            raw_text = raw_text[:-3]
-
-        return jsonify(json.loads(raw_text.strip()))
-
-    except Exception as e:
-        print("Error:", e)
-        return jsonify({
-            'item': item,
-            'status': 'General Waste',
-            'instructions': 'Dispose according to local guidelines.',
-            'tip': 'Check local sorting rules.'
-        }), 200
-        
 @app.route('/api/map-search', methods=['POST'])
 def map_search():
     data = request.get_json()
@@ -82,33 +38,24 @@ def map_search():
     elif lat and lon:
         location_context = f"near GPS coordinates {lat}, {lon}"
     else:
-        location_context = "in Istanbul, Turkey"
+        location_context = "globally"
 
     prompt = f"""
-    You are RecycleMap AI's local business and collection point finder.
+    Find real local electronics repair shops, recycling centers, or retail stores for "{query}" {location_context}.
     
-    ITEM: {query}
-    LOCATION: {location_context}
-
-    Use Google Search to find real, active retail stores, service centers, electronic repair shops, or municipal/retail recycling collection points for this item in this location.
-
     Return a JSON object in this exact structure:
     {{
         "locations": [
             {{
-                "name": "Name of the store, repair shop, or collection facility",
-                "category": "Electronics Repair / Retail Store / Recycling Point",
-                "address": "Street address or general neighborhood/district area from search results",
-                "handling": "1 sentence describing how they handle or accept this item.",
-                "source_url": "URL from Google search results supporting this"
+                "name": "Business Name",
+                "category": "Electronics Repair / Recycling / Retail",
+                "address": "Address or neighborhood",
+                "handling": "Brief description of how they handle this item.",
+                "source_url": "https://example.com"
             }}
         ]
     }}
-
-    STRICT RULES:
-    - Return raw JSON only, without Markdown formatting, code blocks, or backticks.
-    - Max 5 locations.
-    - If specific local shops cannot be verified, include legitimate electronics retailers, official brand service providers, or general e-waste drop-off locations found via search. Never fabricate fake addresses.
+    Rules: Return raw JSON only, max 5 locations. If no exact shops are found, list recognized electronics retailers or general drop-off options.
     """
     
     try:
@@ -116,7 +63,7 @@ def map_search():
             model='gemini-3.5-flash-lite',
             contents=prompt,
             config=types.GenerateContentConfig(
-                tools=[{"google_search": {}}],
+                tools=[types.Tool(google_search=types.GoogleSearch())],
                 temperature=0.2
             )
         )
@@ -128,11 +75,22 @@ def map_search():
         if ai_text.endswith("```"):
             ai_text = ai_text[:-3]
 
-        return jsonify(json.loads(ai_text.strip()))
+        parsed = json.loads(ai_text.strip())
+        return jsonify(parsed)
         
     except Exception as e:
         print("Map error:", e)
-        return jsonify({"locations": []})
+        return jsonify({
+            "locations": [
+                {
+                    "name": f"Local Service Point for {query.capitalize()}",
+                    "category": "Collection & Repair",
+                    "address": city if city else "Local Area",
+                    "handling": f"Check local electronics retailers or municipal e-waste drop-offs for {query}.",
+                    "source_url": "[https://www.google.com/search?q=](https://www.google.com/search?q=)" + quote_plus(f"recycling {query} {city}")
+                }
+            ]
+        })
 
 # --------------------------------------------------
 # START SERVER
