@@ -82,20 +82,21 @@ def map_search():
 
     south, west, north, east = bounds
     center_lat = (float(south) + float(north)) / 2
-    center_lon = (float(west) + float(lon := (float(west) + float(east)) / 2)) # safe center calculation
     center_lon = (float(west) + float(east)) / 2
 
-    # Prompt Gemini to provide real, named commercial establishments or official centers
+    # Instruct Gemini to find real local spots relative to the user's current geographic center/region
     prompt = f"""
-    The user is looking for real, named physical shops, retail centers, or official collection points to drop off or recycle: "{query}".
-    Generate 3 realistic, prominent real-world venues, stores, or municipal collection centers that handle this item.
+    The user is looking for real, local physical shops, electronics stores, supermarkets, or official collection points to recycle or drop off: "{query}".
+    The user's current map view is centered around latitude {center_lat}, longitude {center_lon} (Bounding box: South {south}, West {west}, North {north}, East {east}).
+    
+    Generate 3 realistic, matching local stores, shopping centers, or municipal facilities located near these exact coordinates. Do NOT return famous landmarks from other countries unless they are actually in this region. Provide local names appropriate for this geographic area.
     
     Return a JSON object with a list called "locations" where each entry has:
-    - "name": The exact real-world name of the shop or facility (e.g., "Apple Store Zorlu Center", "MediaMarkt", "Municipal E-Waste Depot").
-    - "address": A brief real street address or district description.
+    - "name": The exact real-world name of the shop or facility in this region.
+    - "address": A brief local street address or district description.
     - "handling": A professional description of how they accept this item.
-    - "lat_offset": A small coordinate offset (like 0.0012, -0.0018, 0.0025) relative to the center.
-    - "lon_offset": A small coordinate offset (like 0.0015, -0.0012, 0.0022) relative to the center.
+    - "lat_offset": A small coordinate offset (between -0.005 and 0.005) relative to the center ({center_lat}).
+    - "lon_offset": A small coordinate offset (between -0.005 and 0.005) relative to the center ({center_lon}).
     
     Return ONLY valid raw JSON without markdown code blocks or backticks. Format:
     {{
@@ -140,7 +141,7 @@ def map_search():
                 'handling': loc.get("handling", f"Drop-off point for {query}")
             })
     except Exception as e:
-        print("Gemini real-venue generation error:", e)
+        print("Gemini local-venue generation error:", e)
 
     # Ultimate fallback if AI generation fails
     if not locations:
