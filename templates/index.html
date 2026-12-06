@@ -56,7 +56,6 @@
         </div>
     </header>
 
-    <!-- Main Container (Expanded to max-w-7xl for full screen usage) -->
     <!-- Main Container -->
     <main class="w-full max-w-[1600px] mx-auto px-4 sm:px-8 py-8 flex-grow">
         
@@ -66,22 +65,22 @@
             <p class="text-slate-500 dark:text-slate-400 text-sm sm:text-base">Sort any item instantly with AI, earn eco-points, and locate real-time recycling & hazardous drop-off spots on the map.</p>
         </div>
 
-        <!-- Search Box & Quick Pills Container (Wider & Balanced) -->
+        <!-- Search Box & Quick Pills Container -->
         <div class="max-w-3xl mx-auto mb-10">
             <div class="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 p-2.5 rounded-2xl shadow-xl shadow-slate-200/50 dark:shadow-black/40 mb-3 transition-colors duration-200">
                 <div class="flex flex-col sm:flex-row gap-2.5">
                     <input 
                         type="text" 
                         id="itemInput" 
-                        placeholder="e.g., iphone, greasy pizza box, lithium battery, glass bottle..." 
+                        placeholder="e.g., iphone, greasy pizza box, lithium battery, glass bottle, or city name..." 
                         class="flex-grow bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-950 transition-all"
                     >
                     <button 
-                        onclick="analyzeItem()" 
-                        id="analyzeBtn"
+                        onclick="searchCity()" 
+                        id="city-search-btn"
                         class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-7 py-3.5 rounded-xl text-sm transition-all shadow-md shadow-emerald-600/20 cursor-pointer flex items-center justify-center shrink-0"
                     >
-                        Analyze & Map
+                        Search & Map
                     </button>
                 </div>
             </div>
@@ -92,19 +91,19 @@
                 <button onclick="quickSearch('iphone')" class="text-xs bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-full transition cursor-pointer">📱 iPhone</button>
                 <button onclick="quickSearch('Lithium battery')" class="text-xs bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-full transition cursor-pointer">🔋 Lithium Battery</button>
                 <button onclick="quickSearch('Greasy pizza box')" class="text-xs bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-full transition cursor-pointer">🍕 Pizza Box</button>
-                <button onclick="quickSearch('Banana peel')" class="text-xs bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-full transition cursor-pointer">🍌 Banana Peel</button>
+                <button onclick="quickSearch('London')" class="text-xs bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-full transition cursor-pointer">🏙️ London</button>
             </div>
         </div>
 
-<!-- True 50/50 Split Grid with Equal Height Cards -->
+        <!-- True 50/50 Split Grid -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
             
-            <!-- Left Half (50%): AI Result Card -->
+            <!-- Left Half: AI Result Card -->
             <div class="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-8 shadow-md shadow-slate-200/50 dark:shadow-black/20 flex flex-col justify-center min-h-[500px] transition-colors duration-200">
                 <div id="emptyState" class="text-center py-12">
                     <div class="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-4 text-3xl">🔍</div>
                     <h3 class="font-bold text-slate-700 dark:text-slate-200 text-lg mb-2">Ready to Scan</h3>
-                    <p class="text-sm text-slate-400 max-w-sm mx-auto">Type any household item above to get instant disposal rules and nearby map pins.</p>
+                    <p class="text-sm text-slate-400 max-w-sm mx-auto">Type any item or city above to get instant disposal rules and nearby map pins.</p>
                 </div>
 
                 <div id="resultContent" class="hidden flex-col justify-between h-full">
@@ -132,41 +131,24 @@
                 </div>
             </div>
 
-            <!-- Right Half (50%): Immersive Interactive Map -->
+            <!-- Right Half: Immersive Interactive Map -->
             <div class="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-md shadow-slate-200/50 dark:shadow-black/20 flex flex-col min-h-[500px] transition-colors duration-200">
                 <div class="flex items-center justify-between mb-3 px-1">
                     <div>
                         <h3 class="font-bold text-slate-900 dark:text-white text-base flex items-center gap-1.5">
                             <span>📍 Nearby Drop-Off & Recycling Points</span>
                         </h3>
-                        <p id="mapSubtitle" class="text-xs text-slate-500 dark:text-slate-400">Showing real recycling containers & centers around your area</p>
+                        <p id="mapSubtitle" class="text-xs text-slate-500 dark:text-slate-400">Showing real recycling containers & centers in view</p>
                     </div>
                     <button onclick="locateUser()" class="text-xs bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold px-3.5 py-2 rounded-lg transition cursor-pointer shrink-0">
                         🎯 My Location
                     </button>
                 </div>
                 
-                <!-- Map Container (Fills remaining height of the card) -->
+                <!-- Map Container -->
                 <div id="map" class="flex-grow w-full rounded-xl border border-slate-200 dark:border-slate-800 z-10"></div>
-                <div class="mt-3 flex gap-2">
-      <input 
-        type="text" 
-        id="city-search-input" 
-        placeholder="Enter a location..." 
-        class="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-        onkeydown="if(event.key === 'Enter') searchCity()"
-      />
-      <button 
-        onclick="searchCity()" 
-        id="city-search-btn"
-        class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition cursor-pointer"
-      >
-        Search City
-      </button>
-    </div>
             </div>
 
-        </div>
         </div>
 
     </main>
@@ -194,150 +176,15 @@
 
         let userLat = 41.0082;
         let userLng = 28.9784;
-        const map = L.map('map').setView([userLat, userLng], 14);
+        const map = L.map('map').setView([userLat, userLng], 13);
 
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
             maxZoom: 19
         }).addTo(map);
 
-        let markersLayer = L.layerGroup().addTo(map);
-
-        async function loadNearbyRecyclingSpots(lat, lng, mapType = "recycling") {
-            markersLayer.clearLayers();
-
-            const userIcon = L.divIcon({
-                html: '<div class="w-4 h-4 bg-blue-600 border-2 border-white rounded-full shadow-md"></div>',
-                className: ''
-            });
-            L.marker([lat, lng], { icon: userIcon }).addTo(markersLayer).bindPopup("<b>You are here</b>");
-
-            if (mapType === "none") return;
-
-            let osmFilter = `node["amenity"="recycling"](around:3000,${lat},${lng});way["amenity"="recycling"](around:3000,${lat},${lng});`;
-            let pinEmoji = "♻️";
-            let pinBg = "bg-emerald-600";
-            let defaultLabel = "Municipal Recycling Drop-Off";
-            let defaultAccepts = "Paper, Plastic, Glass, Metal";
-
-            if (mapType === "ewaste") {
-                osmFilter = `
-                    node["recycling:electrical_appliances"="yes"](around:4000,${lat},${lng});
-                    node["shop"="electronics"](around:3000,${lat},${lng});
-                    node["shop"="mobile_phone"](around:3000,${lat},${lng});
-                `;
-                pinEmoji = "📱";
-                pinBg = "bg-amber-600";
-                defaultLabel = "Authorized E-Waste & Trade-In Point";
-                defaultAccepts = "Smartphones, Laptops, Cables, Small Electronics";
-            } else if (mapType === "hazardous") {
-                osmFilter = `
-                    node["recycling:batteries"="yes"](around:4000,${lat},${lng});
-                    node["recycling:hazardous_waste"="yes"](around:4000,${lat},${lng});
-                    node["amenity"="pharmacy"](around:2500,${lat},${lng});
-                `;
-                pinEmoji = "⚠️";
-                pinBg = "bg-rose-600";
-                defaultLabel = "Hazardous / Battery Drop-Off Point";
-                defaultAccepts = "Batteries, Chemicals, Expired Meds";
-            } else if (mapType === "compost") {
-                osmFilter = `
-                    node["recycling:green_waste"="yes"](around:4000,${lat},${lng});
-                    way["leisure"="garden"](around:3000,${lat},${lng});
-                    node["amenity"="recycling"](around:3000,${lat},${lng});
-                `;
-                pinEmoji = "🌱";
-                pinBg = "bg-lime-600";
-                defaultLabel = "Organic & Compost Collection Point";
-                defaultAccepts = "Food Scraps, Fruit Peels, Yard Waste";
-            }
-
-            const query = `[out:json][timeout:10];(${osmFilter});out center 15;`;
-            const url = `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`;
-
-            try {
-                const res = await fetch(url);
-                const data = await res.json();
-
-                if (data.elements && data.elements.length > 0) {
-                    data.elements.forEach(el => {
-                        const pinLat = el.lat || el.center.lat;
-                        const pinLng = el.lon || el.center.lon;
-                        const tags = el.tags || {};
-                        const name = tags.name || defaultLabel;
-                        
-                        const taggedItems = Object.keys(tags)
-                            .filter(k => k.startsWith("recycling:") && tags[k] === "yes")
-                            .map(k => k.replace("recycling:", "").replace("_", " "));
-
-                        const accepted = taggedItems.length > 0 ? taggedItems.join(", ") : defaultAccepts;
-
-                        const customIcon = L.divIcon({
-                            html: `<div class="w-7 h-7 ${pinBg} text-white rounded-full flex items-center justify-center text-xs shadow-md border-2 border-white">${pinEmoji}</div>`,
-                            className: ''
-                        });
-
-                        L.marker([pinLat, pinLng], { icon: customIcon })
-                            .addTo(markersLayer)
-                            .bindPopup(`<b>${name}</b><br><span style="font-size:12px;">Accepts: ${accepted}</span>`);
-                    });
-                } else {
-                    addFallbackPins(lat, lng, mapType);
-                }
-            } catch (e) {
-                addFallbackPins(lat, lng, mapType);
-            }
-        }
-
-        function addFallbackPins(lat, lng, mapType = "recycling") {
-            let spots = [
-                { name: "Zero-Waste Municipal Drop-off", dLat: 0.004, dLng: 0.005, info: "Glass, Paper, Plastic, Metal", emoji: "♻️", bg: "bg-emerald-600" },
-                { name: "Neighborhood Recycling Container", dLat: -0.003, dLng: -0.004, info: "Cardboard, Cans, Bottles", emoji: "♻️", bg: "bg-emerald-600" }
-            ];
-
-            if (mapType === "ewaste") {
-                spots = [
-                    { name: "Authorized Tech & E-Waste Drop-Off", dLat: 0.003, dLng: 0.004, info: "Phones, Chargers, Laptops", emoji: "📱", bg: "bg-amber-600" },
-                    { name: "Municipal Electronics Recycling Hub", dLat: -0.004, dLng: 0.002, info: "Circuit Boards, Small Appliances", emoji: "📱", bg: "bg-amber-600" }
-                ];
-            } else if (mapType === "hazardous") {
-                spots = [
-                    { name: "Battery & Hazardous Collection Box", dLat: -0.003, dLng: 0.004, info: "Lithium Batteries, Bulbs, Paint", emoji: "⚠️", bg: "bg-rose-600" },
-                    { name: "Safe Chemical & Meds Drop-Off", dLat: 0.004, dLng: -0.002, info: "Expired Meds, Household Chemicals", emoji: "⚠️", bg: "bg-rose-600" }
-                ];
-            } else if (mapType === "compost") {
-                spots = [
-                    { name: "Community Compost & Organic Hub", dLat: 0.002, dLng: -0.005, info: "Food Scraps, Peels, Yard Waste", emoji: "🌱", bg: "bg-lime-600" }
-                ];
-            }
-
-            spots.forEach(spot => {
-                const customIcon = L.divIcon({
-                    html: `<div class="w-7 h-7 ${spot.bg} text-white rounded-full flex items-center justify-center text-xs shadow-md border-2 border-white">${spot.emoji}</div>`,
-                    className: ''
-                });
-                L.marker([lat + spot.dLat, lng + spot.dLng], { icon: customIcon })
-                    .addTo(markersLayer)
-                    .bindPopup(`<b>${spot.name}</b><br><span style="font-size:12px;">Accepts: ${spot.info}</span>`);
-            });
-        }
-
-        function locateUser() {
-            if (navigator.geolocation) {
-                navigator.geolocation.getCurrentPosition(pos => {
-                    userLat = pos.coords.latitude;
-                    userLng = pos.coords.longitude;
-                    map.setView([userLat, userLng], 15);
-                    loadNearbyRecyclingSpots(userLat, userLng, "recycling");
-                }, () => {
-                    loadNearbyRecyclingSpots(userLat, userLng, "recycling");
-                });
-            } else {
-                loadNearbyRecyclingSpots(userLat, userLng, "recycling");
-            }
-        }
-
-        locateUser();
+        let searchMarkersLayer = L.layerGroup().addTo(map);
+        let lastSearchedQuery = "recycling center";
 
         let points = parseInt(localStorage.getItem('ecoPoints') || '0');
         updatePointsUI();
@@ -371,130 +218,176 @@
 
         function quickSearch(text) {
             document.getElementById('itemInput').value = text;
-            analyzeItem();
+            searchCity();
         }
 
-        async function analyzeItem() {
-            const input = document.getElementById('itemInput').value.trim();
-            const btn = document.getElementById('analyzeBtn');
-            
-            if (!input) {
-                alert('Please type an item first!');
-                return;
-            }
+        // Blazing-fast parallel search for both AI item analysis and map markers
+        async function searchCity() {
+            const input = document.getElementById('itemInput');
+            const btn = document.getElementById('city-search-btn');
+            const query = input.value.trim();
 
+            if (!query) return;
+            lastSearchedQuery = query;
+
+            btn.textContent = 'Searching...';
             btn.disabled = true;
-            btn.innerText = 'Scanning...';
 
             try {
-                const response = await fetch('/api/analyze', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ item: input })
-                });
+                // 1. Check if user typed a city name via Nominatim to jump the map view
+                const geoRes = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`);
+                const geoData = await geoRes.json();
 
-                const data = await response.json();
-                if (!response.ok) throw new Error(data.error || 'Server error');
+                if (geoData && geoData.length > 0 && (geoData[0].class === 'place' || geoData[0].type === 'city' || geoData[0].type === 'administrative' || geoData[0].type === 'town')) {
+                    map.setView([parseFloat(geoData[0].lat), parseFloat(geoData[0].lon)], 13);
+                }
 
+                // 2. Fetch AI item analysis AND map bounding box shops in parallel
+                const bounds = map.getBounds();
+                const bbox = [bounds.getSouth(), bounds.getWest(), bounds.getNorth(), bounds.getEast()];
+
+                const [analysisRes, mapRes] = await Promise.all([
+                    fetch('/api/analyze', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ item: query })
+                    }),
+                    fetch('/api/map-search', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ query: query, bounds: bbox })
+                    })
+                ]);
+
+                const analysisData = await analysisRes.json();
+                const mapData = await mapRes.json();
+
+                // 3. Update the Left AI Verdict Card
                 document.getElementById('emptyState').classList.add('hidden');
                 document.getElementById('resultContent').classList.remove('hidden');
-
-                document.getElementById('resultItemName').innerText = data.item || input;
-                const badge = document.getElementById('resultBadge');
-                badge.innerText = data.status;
-                badge.className = `px-3 py-1 rounded-full text-xs font-bold border shrink-0 ${getBadgeClass(data.status)}`;
+                document.getElementById('resultItemName').innerText = analysisData.item || query;
                 
-                document.getElementById('resultInstructions').innerText = data.instructions;
-                document.getElementById('resultTip').innerText = data.tip;
+                const badge = document.getElementById('resultBadge');
+                badge.innerText = analysisData.status || "Recyclable";
+                badge.className = `px-3.5 py-1.5 rounded-full text-xs font-bold border shrink-0 ${getBadgeClass(analysisData.status || '')}`;
+                
+                document.getElementById('resultInstructions').innerText = analysisData.instructions || "Check local collection guidelines for proper disposal.";
+                document.getElementById('resultTip').innerText = analysisData.tip || "Recycling helps reduce landfill waste and conserve raw materials.";
+                document.getElementById('mapSubtitle').innerText = `Showing real locations for: ${analysisData.item || query}`;
 
-                document.getElementById('mapSubtitle').innerText = `Showing drop-off points for: ${data.item}`;
-                loadNearbyRecyclingSpots(userLat, userLng, data.map_type);
+                // 4. Populate Map Markers instantly
+                searchMarkersLayer.clearLayers();
+                if (mapData.locations && mapData.locations.length > 0) {
+                    mapData.locations.forEach(loc => {
+                        const marker = L.marker([loc.lat, loc.lon])
+                            .bindPopup(`
+                                <div class="text-sm p-1 max-w-xs">
+                                    <strong class="text-emerald-700 font-semibold">${loc.name}</strong><br/>
+                                    <span class="text-gray-600 text-xs">${loc.handling}</span>
+                                </div>
+                            `);
+                        searchMarkersLayer.addLayer(marker);
+                    });
+                    searchMarkersLayer.getLayers()[0].openPopup();
+                }
 
                 addEcoPoints(15);
 
             } catch (error) {
-                console.error('Error:', error);
-                alert('Failed to analyze item. Make sure your Flask server is running.');
+                console.error('Error during search:', error);
             } finally {
+                btn.textContent = 'Search & Map';
                 btn.disabled = false;
-                btn.innerText = 'Analyze & Map';
+            }
+        }
+
+        // Auto-refresh map shops smoothly whenever the user drags or pans the map around
+        let mapMoveTimeout;
+        map.on('moveend', () => {
+            if (!lastSearchedQuery) return;
+            
+            clearTimeout(mapMoveTimeout);
+            mapMoveTimeout = setTimeout(async () => {
+                const bounds = map.getBounds();
+                const bbox = [bounds.getSouth(), bounds.getWest(), bounds.getNorth(), bounds.getEast()];
+
+                try {
+                    const res = await fetch('/api/map-search', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ query: lastSearchedQuery, bounds: bbox })
+                    });
+                    const data = await res.json();
+
+                    searchMarkersLayer.clearLayers();
+                    if (data.locations && data.locations.length > 0) {
+                        data.locations.forEach(loc => {
+                            const marker = L.marker([loc.lat, loc.lon])
+                                .bindPopup(`
+                                    <div class="text-sm p-1 max-w-xs">
+                                        <strong class="text-emerald-700 font-semibold">${loc.name}</strong><br/>
+                                        <span class="text-gray-600 text-xs">${loc.handling}</span>
+                                    </div>
+                                `);
+                            searchMarkersLayer.addLayer(marker);
+                        });
+                    }
+                } catch (e) {
+                    console.error('Error auto-updating map bounds:', e);
+                }
+            }, 400);
+        });
+
+        function locateUser() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(pos => {
+                    userLat = pos.coords.latitude;
+                    userLng = pos.coords.longitude;
+                    map.setView([userLat, userLng], 14);
+                    lastSearchedQuery = "recycling center";
+                    searchCityForCurrentBounds();
+                }, () => {
+                    searchCityForCurrentBounds();
+                });
+            } else {
+                searchCityForCurrentBounds();
+            }
+        }
+
+        async function searchCityForCurrentBounds() {
+            const bounds = map.getBounds();
+            const bbox = [bounds.getSouth(), bounds.getWest(), bounds.getNorth(), bounds.getEast()];
+            try {
+                const res = await fetch('/api/map-search', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query: lastSearchedQuery, bounds: bbox })
+                });
+                const data = await res.json();
+                searchMarkersLayer.clearLayers();
+                if (data.locations && data.locations.length > 0) {
+                    data.locations.forEach(loc => {
+                        const marker = L.marker([loc.lat, loc.lon])
+                            .bindPopup(`
+                                <div class="text-sm p-1 max-w-xs">
+                                    <strong class="text-emerald-700 font-semibold">${loc.name}</strong><br/>
+                                    <span class="text-gray-600 text-xs">${loc.handling}</span>
+                                </div>
+                            `);
+                        searchMarkersLayer.addLayer(marker);
+                    });
+                }
+            } catch (e) {
+                console.error('Error loading initial location bounds:', e);
             }
         }
 
         document.getElementById('itemInput').addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') analyzeItem();
+            if (e.key === 'Enter') searchCity();
         });
-let searchMarkersLayer = L.layerGroup().addTo(map);
 
-async function searchCity() {
-  const input = document.getElementById('city-search-input');
-  const btn = document.getElementById('city-search-btn');
-  const query = input.value.trim();
-
-  if (!query) return;
-
-  btn.textContent = 'AI is analyzing...';
-  btn.disabled = true;
-
-  try {
-    // 1. Get current map center coordinates (or resolve city via Nominatim if it's a city name)
-    let centerLat, centerLon;
-    const geoRes = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`);
-    const geoData = await geoRes.json();
-
-    const isPlace = geoData && geoData.length > 0 && (
-      geoData[0].class === 'place' || geoData[0].type === 'city' || geoData[0].type === 'administrative'
-    );
-
-    if (isPlace) {
-      centerLat = parseFloat(geoData[0].lat);
-      centerLon = parseFloat(geoData[0].lon);
-      map.setView([centerLat, centerLon], 12);
-    } else {
-      const currentCenter = map.getCenter();
-      centerLat = currentCenter.lat;
-      centerLon = currentCenter.lng;
-    }
-
-    // 2. Clear old markers
-    searchMarkersLayer.clearLayers();
-
-    // 3. Call our AI-powered Flask backend route
-    const res = await fetch('/api/map-search', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query: query, lat: centerLat, lon: centerLon })
-    });
-    
-    const data = await res.json();
-
-    if (!data.locations || data.locations.length === 0) {
-      alert(`AI could not find specialized real-world locations for "${query}" in this view. Try a major city or different item!`);
-      return;
-    }
-
-    // 4. Drop real pins based on AI classification and OSM data
-    data.locations.forEach(loc => {
-      const marker = L.marker([loc.lat, loc.lon])
-        .bindPopup(`
-          <div class="text-sm p-1 max-w-xs">
-            <strong class="text-emerald-700 font-semibold">${loc.name}</strong><br/>
-            <span class="text-gray-600 text-xs">${loc.handling}</span>
-          </div>
-        `);
-      searchMarkersLayer.addLayer(marker);
-    });
-
-    searchMarkersLayer.getLayers()[0].openPopup();
-
-  } catch (error) {
-    console.error('Error during AI map search:', error);
-    alert('Something went wrong with the AI search. Please try again.');
-  } finally {
-    btn.textContent = 'Search City / Item';
-    btn.disabled = false;
-  }
-}
-  </script>
+        // Initial load around default view
+        searchCityForCurrentBounds();
+    </script>
 </body>
 </html>

@@ -7,7 +7,7 @@ from google.genai import types
 
 app = Flask(__name__)
 
-# Initialize the Gemini client (it automatically picks up $GEMINI_API_KEY)
+# Initialize the Gemini client
 client = genai.Client()
 
 @app.route('/')
@@ -50,7 +50,6 @@ def analyze():
             contents=prompt,
         )
         
-        # Clean up response text in case the model outputted backticks
         raw_text = response.text.strip()
         if raw_text.startswith("```json"):
             raw_text = raw_text[7:]
@@ -69,7 +68,6 @@ def analyze():
             'item': item,
             'status': 'General Waste / Landfill',
             'map_type': 'recycling',
-            'badge_class': 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700',
             'instructions': 'Could not reach AI classification server. Please dispose according to local guidelines.',
             'tip': 'Always check local municipal sorting regulations when in doubt.'
         }), 200
@@ -78,22 +76,19 @@ def analyze():
 def map_search():
     data = request.get_json()
     query = data.get('query', '').strip()
-    lat = data.get('lat')
-    lon = data.get('lon')
+    bounds = data.get('bounds') # Receives map bounding box [south, west, north, east]
     
-    if not query:
-        return jsonify({'error': 'Query is required'}), 400
+    if not query or not bounds:
+        return jsonify({'error': 'Query and bounds are required'}), 400
 
-    # Ask Gemini AI to analyze what kind of facility handles this item
+    south, west, north, east = bounds
+
+    # Fast Gemini classification for Overpass tags
     prompt = f"""
-    The user is searching for recycling/drop-off locations for this item/query: "{query}".
-    Analyze what kind of real-world facilities accept this. Return a JSON object with:
-    - "facility_type": A short description of the facility (e.g., "Electronics Store / E-Waste Center", "Hazardous Waste Facility", "General Recycling").
-    - "osm_filters": A list of OpenStreetMap Overpass tags to search for. Choose from tags like:
-      - ["shop=electronics"] for phones, laptops, chargers, electronics.
-      - ["amenity=recycling"] for general recyclables, paper, glass, plastic.
-      - ["amenity=recycling", "hazardous=yes"] for batteries, chemicals, oil.
-    Keep it strictly valid JSON format without markdown code blocks.
+    Item/Query: "{query}".
+    Return a JSON object with:
+    - "osm_filters": A list of Overpass tags like ["shop=electronics"] or ["amenity=recycling"].
+    Strictly valid JSON format only, no markdown.
     """
     
     try:
@@ -101,34 +96,23 @@ def map_search():
             model='gemini-3.5-flash-lite',
             contents=prompt,
         )
-        ai_response_text = response.text.strip()
-        
-        if ai_response_text.startswith("```json"):
-            ai_response_text = ai_response_text[7:]
-        if ai_response_text.startswith("```"):
-            ai_response_text = ai_response_text[3:]
-        if ai_response_text.endswith("```"):
-            ai_response_text = ai_response_text[:-3]
-        ai_response_text = ai_response_text.strip()
-            
-        ai_data = json.loads(ai_response_text)
+        ai_text = response.text.strip().replace("```json", "").replace("```", "").strip()
+        ai_data = json.loads(ai_text)
         osm_filters = ai_data.get("osm_filters", ["amenity=recycling"])
-    except Exception as e:
-        print(f"Gemini map search parsing error: {e}")
+    except Exception:
         osm_filters = ["amenity=recycling"]
 
-    # Build dynamic Overpass API query based on Gemini's AI intelligence
-    search_radius = 15000  # 15km
+    # Build blazing fast Bounding Box Overpass query
     filter_queries = ""
     for f in osm_filters:
         parts = f.split("=")
         if len(parts) == 2:
             key, val = parts[0], parts[1]
-            filter_queries += f'node["{key}"="{val}"](around:{search_radius},{lat},{lon});\n'
-            filter_queries += f'way["{key}"="{val}"](around:{search_radius},{lat},{lon});\n'
+            filter_queries += f'node["{key}"="{val}"]({south},{west},{north},{east});\n'
+            filter_queries += f'way["{key}"="{val}"]({south},{west},{north},{east});\n'
 
     overpass_query = f"""
-      [out:json][timeout:10];
+      [out:json][timeout:5];
       (
         {filter_queries}
       );
@@ -138,23 +122,21 @@ def map_search():
     """
 
     try:
-        osm_res = requests.post('https://overpass-api.de/api/interpreter', data=overpass_query)
+        osm_res = requests.post('[https://overpass-api.de/api/interpreter](https://overpass-api.de/api/interpreter)', data=overpass_query, timeout=4)
         osm_data = osm_res.json()
-    except Exception as e:
-        print(f"Overpass API error: {e}")
+    except Exception:
         osm_data = {}
 
     locations = []
-    for element in osm_data.get('elements', [])[:10]:  # Limit to 10 real spots
+    for element in osm_data.get('elements', [])[:15]:
         if element.get('lat') and element.get('lon'):
             tags = element.get('tags', {})
             name = tags.get('name') or tags.get('brand') or 'Verified Facility'
-            
             locations.append({
                 'name': name,
                 'lat': element['lat'],
                 'lon': element['lon'],
-                'handling': f"Accepts {query} (Source: OpenStreetMap)"
+                'handling': f"Accepts {query} (Real OSM Data)"
             })
 
     return jsonify({'locations': locations})
