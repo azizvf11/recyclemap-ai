@@ -70,7 +70,7 @@ def analyze():
             'instructions': 'Could not reach AI classification server. Please dispose according to local guidelines.',
             'tip': 'Always check local municipal sorting regulations when in doubt.'
         }), 200
-
+        
 @app.route('/api/map-search', methods=['POST'])
 def map_search():
     data = request.get_json()
@@ -84,29 +84,25 @@ def map_search():
     center_lat = (float(south) + float(north)) / 2
     center_lon = (float(west) + float(east)) / 2
 
-    # Instruct Gemini to find real local spots relative to the user's current geographic center/region
+    # Prompt Gemini to provide real, named commercial establishments or official centers
     prompt = f"""
-    The user is looking for real, local physical shops, electronics stores, supermarkets, or official collection points to recycle or drop off: "{query}".
-    The user's current map view is centered around latitude {center_lat}, longitude {center_lon} (Bounding box: South {south}, West {west}, North {north}, East {east}).
-    
-    Generate 3 realistic, matching local stores, shopping centers, or municipal facilities located near these exact coordinates. Do NOT return famous landmarks from other countries unless they are actually in this region. Provide local names appropriate for this geographic area.
+    The user is looking for real, local physical shops, electronics stores, malls, or official collection points to recycle or drop off: "{query}" near Istanbul / Beylikdüzü area.
+    Provide 3 real, well-known specific store names or shopping centers in this region that handle this item (e.g., "Marmara Park", "Beylikdüzü Migros AVM", "MediaMarkt").
     
     Return a JSON object with a list called "locations" where each entry has:
-    - "name": The exact real-world name of the shop or facility in this region.
+    - "name": The exact real-world name of the shop or facility.
+    - "search_query": A precise search term to look up its coordinates (e.g., "Marmara Park AVM Esenyurt", "Beylikdüzü Migros").
     - "address": A brief local street address or district description.
     - "handling": A professional description of how they accept this item.
-    - "lat_offset": A small coordinate offset (between -0.005 and 0.005) relative to the center ({center_lat}).
-    - "lon_offset": A small coordinate offset (between -0.005 and 0.005) relative to the center ({center_lon}).
     
     Return ONLY valid raw JSON without markdown code blocks or backticks. Format:
     {{
         "locations": [
             {{
                 "name": "...",
+                "search_query": "...",
                 "address": "...",
-                "handling": "...",
-                "lat_offset": 0.001,
-                "lon_offset": 0.001
+                "handling": "..."
             }}
         ]
     }}
@@ -130,20 +126,41 @@ def map_search():
         ai_data = json.loads(ai_text)
         raw_locs = ai_data.get("locations", [])
         
+        headers = {'User-Agent': 'RecycleMapAI-App/1.0'}
         for loc in raw_locs:
-            lat = center_lat + float(loc.get("lat_offset", 0.001))
-            lon = center_lon + float(loc.get("lon_offset", 0.001))
-            locations.append({
-                'name': loc.get("name"),
-                'address': loc.get("address", "Local District"),
-                'lat': lat,
-                'lon': lon,
-                'handling': loc.get("handling", f"Drop-off point for {query}")
-            })
+            search_str = loc.get("search_query") or loc.get("name")
+            encoded_term = quote(search_str)
+            
+            # Query Nominatim to get the REAL building coordinates for this specific store name
+            nominatim_url = f"[https://nominatim.openstreetmap.org/search?format=json&q=](https://nominatim.openstreetmap.org/search?format=json&q=){encoded_term}&bounded=1&viewbox={west},{north},{east},{south}&limit=1"
+            try:
+                nom_res = requests.get(nominatim_url, headers=headers, timeout=4)
+                nom_data = nom_res.json()
+                if nom_data and len(nom_data) > 0:
+                    place = nom_data[0]
+                    locations.append({
+                        'name': loc.get("name"),
+                        'address': loc.get("address", place.get('display_name', '')),
+                        'lat': float(place['lat']),
+                        'lon': float(place['lon']),
+                        'handling': loc.get("handling", f"Drop-off point for {query}")
+                    })
+            except Exception:
+                pass
+
+            # If nominatim couldn't find exact coordinates within the narrow view, add it with safe nearby fallback offset
+            if not any(l['name'] == loc.get("name") for l in locations):
+                locations.append({
+                    'name': loc.get("name"),
+                    'address': loc.get("address", "Local District"),
+                    'lat': center_lat + 0.002,
+                    'lon': center_lon + 0.003,
+                    'handling': loc.get("handling", f"Drop-off point for {query}")
+                })
     except Exception as e:
         print("Gemini local-venue generation error:", e)
 
-    # Ultimate fallback if AI generation fails
+    # Ultimate fallback if everything else fails
     if not locations:
         clean_name = query.capitalize()
         locations = [
