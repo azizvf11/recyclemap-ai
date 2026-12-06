@@ -258,7 +258,7 @@
             }
         }
 
-        function renderLocations(locations, itemName) {
+function renderLocations(locations, itemName) {
             const listContainer = document.getElementById('locationsList');
             listContainer.innerHTML = '';
 
@@ -267,17 +267,17 @@
                 return;
             }
 
-            // Default map view to the first location
+            // Default map view to the first location using the keyless embed format
             const firstLocQuery = encodeURIComponent(`${locations[0].name} ${locations[0].address}`);
-            document.getElementById('googleMapFrame').src = `https://www.maps.ie/create-google-map/map.php?q=${firstLocQuery}`;
+            document.getElementById('googleMapFrame').src = `https://www.google.com/maps?q=${firstLocQuery}&output=embed`;
 
             locations.forEach((loc, index) => {
                 const searchTarget = loc.search_query || `${loc.name} ${loc.address}`;
                 const encodedSearch = encodeURIComponent(searchTarget);
-                // Direct Google Maps navigation URL
+                // Direct Google Maps navigation URL for new tab
                 const gMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodedSearch}`;
-                // Embed URL for the interactive iframe viewer
-                const embedUrl = `https://www.maps.ie/create-google-map/map.php?q=${encodedSearch}`;
+                // Universal keyless embed URL for the iframe view
+                const embedUrl = `https://www.google.com/maps?q=${encodedSearch}&output=embed`;
 
                 const card = document.createElement('div');
                 card.className = "bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 hover:border-emerald-500 dark:hover:border-emerald-500/50 p-3.5 rounded-xl transition cursor-pointer group";
@@ -297,7 +297,7 @@
                     </div>
                 `;
 
-                // Clicking card switches map embed view to this specific store
+                // Clicking card switches map embed view to this specific store instantly
                 card.onclick = (e) => {
                     if (e.target.tagName === 'A') return;
                     document.getElementById('googleMapFrame').src = embedUrl;
@@ -306,7 +306,7 @@
                 listContainer.appendChild(card);
             });
         }
-
+        
         document.getElementById('itemInput').addEventListener('keypress', function(e) {
             if (e.key === 'Enter') analyzeItem();
         });
