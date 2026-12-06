@@ -433,22 +433,17 @@ async function searchCity() {
 
   if (!query) return;
 
-  btn.textContent = 'Searching...';
+  btn.textContent = 'AI is analyzing...';
   btn.disabled = true;
 
   try {
-    let centerLat, centerLon, searchRadius = 15000; // 15km search area
-
-    // 1. Check if the user typed a specific city/place name
+    // 1. Get current map center coordinates (or resolve city via Nominatim if it's a city name)
+    let centerLat, centerLon;
     const geoRes = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`);
     const geoData = await geoRes.json();
 
     const isPlace = geoData && geoData.length > 0 && (
-      geoData[0].class === 'place' || 
-      geoData[0].type === 'city' || 
-      geoData[0].type === 'administrative' || 
-      geoData[0].type === 'town' || 
-      geoData[0].type === 'municipality'
+      geoData[0].class === 'place' || geoData[0].type === 'city' || geoData[0].type === 'administrative'
     );
 
     if (isPlace) {
@@ -456,69 +451,45 @@ async function searchCity() {
       centerLon = parseFloat(geoData[0].lon);
       map.setView([centerLat, centerLon], 12);
     } else {
-      // Otherwise, use the current center of the map view
       const currentCenter = map.getCenter();
       centerLat = currentCenter.lat;
       centerLon = currentCenter.lng;
     }
 
-    // 2. Clear previous markers
+    // 2. Clear old markers
     searchMarkersLayer.clearLayers();
 
-    // 3. Query OpenStreetMap's Overpass API for REAL recycling facilities near these coordinates!
-    // This fetches actual real-world recycling bins, centers, and electronics collection points.
-    const overpassQuery = `
-      [out:json][timeout:10];
-      (
-        node["amenity"="recycling"](around:${searchRadius},${centerLat},${centerLon});
-        way["amenity"="recycling"](around:${searchRadius},${centerLat},${centerLon});
-        node["shop"="electronics"](around:${searchRadius},${centerLat},${centerLon});
-      );
-      out body;
-      >;
-      out skel qt;
-    `;
-
-    const overpassRes = await fetch('https://overpass-api.de/api/interpreter', {
+    // 3. Call our AI-powered Flask backend route
+    const res = await fetch('/api/map-search', {
       method: 'POST',
-      body: overpassQuery
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: query, lat: centerLat, lon: centerLon })
     });
     
-    const osmData = await overpassRes.json();
+    const data = await res.json();
 
-    if (!osmData.elements || osmData.elements.length === 0) {
-      alert('No specific recycling centers found in this immediate view. Try zooming out or searching a major city!');
+    if (!data.locations || data.locations.length === 0) {
+      alert(`AI could not find specialized real-world locations for "${query}" in this view. Try a major city or different item!`);
       return;
     }
 
-    // 4. Add real markers to the map for each real location found
-    let count = 0;
-    osmData.elements.forEach(element => {
-      if (element.lat && element.lon && count < 10) { // Limit to top 10 real spots
-        count++;
-        const tags = element.tags || {};
-        const name = tags.name || tags['brand'] || 'Recycling & E-Waste Facility';
-        const operator = tags.operator ? `<br/><span class="text-gray-500">Operator: ${tags.operator}</span>` : '';
-        const materials = tags['recycling:materials'] || tags['recycling_type'] || tags.service || 'General Recyclables / E-Waste';
-
-        const marker = L.marker([element.lat, element.lon])
-          .bindPopup(`
-            <div class="text-sm p-1 max-w-xs">
-              <strong class="text-emerald-700 font-semibold">${name}</strong>${operator}<br/>
-              <span class="text-gray-600 text-xs">Accepts: ${materials}</span>
-            </div>
-          `);
-        searchMarkersLayer.addLayer(marker);
-      }
+    // 4. Drop real pins based on AI classification and OSM data
+    data.locations.forEach(loc => {
+      const marker = L.marker([loc.lat, loc.lon])
+        .bindPopup(`
+          <div class="text-sm p-1 max-w-xs">
+            <strong class="text-emerald-700 font-semibold">${loc.name}</strong><br/>
+            <span class="text-gray-600 text-xs">${loc.handling}</span>
+          </div>
+        `);
+      searchMarkersLayer.addLayer(marker);
     });
 
-    if (searchMarkersLayer.getLayers().length > 0) {
-      searchMarkersLayer.getLayers()[0].openPopup();
-    }
+    searchMarkersLayer.getLayers()[0].openPopup();
 
   } catch (error) {
-    console.error('Error fetching real map data:', error);
-    alert('Could not fetch real-time locations from OpenStreetMap. Please try again.');
+    console.error('Error during AI map search:', error);
+    alert('Something went wrong with the AI search. Please try again.');
   } finally {
     btn.textContent = 'Search City / Item';
     btn.disabled = false;
