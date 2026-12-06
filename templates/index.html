@@ -238,7 +238,7 @@
             analyzeItem();
         }
 
-        // 1. Analyze item via Gemini and fetch map markers in parallel
+        // 1. Analyze item via Gemini and fetch map markers safely on button click
         async function analyzeItem() {
             const input = document.getElementById('itemInput').value.trim();
             const btn = document.getElementById('analyzeBtn');
@@ -324,7 +324,7 @@
             }
         }
 
-        // 3. Helper to refresh map bounds
+        // 3. Helper to refresh map bounds manually without spamming quota
         async function refreshMapBounds() {
             const bounds = map.getBounds();
             const bbox = [bounds.getSouth(), bounds.getWest(), bounds.getNorth(), bounds.getEast()];
@@ -357,13 +357,6 @@
                 });
             }
         }
-
-        // Auto-refresh shops when panning/dragging map
-        let mapMoveTimeout;
-        map.on('moveend', () => {
-            clearTimeout(mapMoveTimeout);
-            mapMoveTimeout = setTimeout(refreshMapBounds, 400);
-        });
 
         function locateUser() {
             if (navigator.geolocation) {
