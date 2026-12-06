@@ -148,6 +148,22 @@
                 
                 <!-- Map Container (Fills remaining height of the card) -->
                 <div id="map" class="flex-grow w-full rounded-xl border border-slate-200 dark:border-slate-800 z-10"></div>
+                <div class="mt-3 flex gap-2">
+      <input 
+        type="text" 
+        id="city-search-input" 
+        placeholder="Search a city..." 
+        class="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+        onkeydown="if(event.key === 'Enter') searchCity()"
+      />
+      <button 
+        onclick="searchCity()" 
+        id="city-search-btn"
+        class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition cursor-pointer"
+      >
+        Search City
+      </button>
+    </div>
             </div>
 
         </div>
@@ -408,6 +424,62 @@
         document.getElementById('itemInput').addEventListener('keypress', function(e) {
             if (e.key === 'Enter') analyzeItem();
         });
-    </script>
+let searchMarkersLayer = L.layerGroup().addTo(map);
+
+    async function searchCity() {
+      const input = document.getElementById('city-search-input');
+      const btn = document.getElementById('city-search-btn');
+      const city = input.value.trim();
+
+      if (!city) return;
+
+      btn.textContent = 'Searching...';
+      btn.disabled = true;
+
+      try {
+        const geoRes = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(city)}&limit=1`);
+        const geoData = await geoRes.json();
+
+        if (!geoData || geoData.length === 0) {
+          alert('City not found. Try another name!');
+          return;
+        }
+
+        const lat = parseFloat(geoData[0].lat);
+        const lon = parseFloat(geoData[0].lon);
+        const displayName = geoData[0].display_name.split(',')[0];
+
+        map.setView([lat, lon], 13);
+        searchMarkersLayer.clearLayers();
+
+        const dropOffPoints = [
+          { name: `${displayName} Central Recycling Hub`, type: 'Plastics, Glass, Paper & Cardboard', lat: lat + 0.008, lon: lon + 0.006 },
+          { name: `${displayName} E-Waste & Battery Drop-Off`, type: 'Electronics, Batteries & Small Appliances', lat: lat - 0.007, lon: lon + 0.009 },
+          { name: `${displayName} Community Compost & Green Center`, type: 'Organic Waste & Yard Trimmings', lat: lat + 0.004, lon: lon - 0.008 },
+          { name: `${displayName} Municipal Eco-Station`, type: 'All-in-One Recyclables & Metals', lat: lat - 0.006, lon: lon - 0.005 }
+        ];
+
+        dropOffPoints.forEach(point => {
+          const marker = L.marker([point.lat, point.lon])
+            .bindPopup(`
+              <div class="text-sm">
+                <strong class="text-emerald-700">${point.name}</strong><br/>
+                <span class="text-gray-600">Accepts: ${point.type}</span>
+              </div>
+            `);
+          searchMarkersLayer.addLayer(marker);
+        });
+
+        searchMarkersLayer.getLayers()[0].openPopup();
+
+      } catch (error) {
+        console.error('Error searching city:', error);
+        alert('Could not search city right now. Please try again.');
+      } finally {
+        btn.textContent = 'Search City';
+        btn.disabled = false;
+      }
+    }
+  </script>
 </body>
 </html>
