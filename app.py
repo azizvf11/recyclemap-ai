@@ -1,6 +1,13 @@
+import os
+import json
 from flask import Flask, render_template, request, jsonify
+from google import genai
+from google.genai import types
 
 app = Flask(__name__)
+
+# Initialize the Gemini client (it automatically picks up $GEMINI_API_KEY)
+client = genai.Client()
 
 @app.route('/')
 def index():
@@ -9,53 +16,56 @@ def index():
 @app.route('/api/analyze', methods=['POST'])
 def analyze():
     data = request.get_json()
-    item = data.get('item', '').strip().lower()
+    item = data.get('item', '').strip()
     
     if not item:
         return jsonify({'error': 'No item provided'}), 400
 
-    # Simulated AI logic or real integration placeholder
-    # For a hackathon MVP, we can categorize intelligently or hook up Gemini API
-    result = generate_recycling_advice(item)
-    
-    return jsonify(result)
+    try:
+        prompt = f"""
+        The user typed: "{item}" into a smart waste & recycling assistant.
+        Understand their true intent regardless of typos, lowercase, slang, or unusual phrasing.
+        Respond naturally, concisely, and helpfully in this exact JSON format:
+        {{
+            "item": "Clean, properly capitalized name of what the user meant",
+            "status": "Natural, realistic disposal verdict (e.g., 'Recyclable', 'E-Waste / Trade-In', 'Compost / Organic', 'Hazardous Waste', 'General Waste', 'Not Household Waste', etc.)",
+            "map_type": "Choose the single best map pin type for where the user should take this: 'ewaste' (phones, electronics, cables), 'hazardous' (batteries, chemicals, meds), 'compost' (food, organic), 'recycling' (paper, plastic, glass, metal, cardboard), or 'none' (regular trash or non-physical/living things)",
+            "instructions": "1 short, direct, practical sentence on what to do with it.",
+            "tip": "1 brief, genuinely useful environmental or sorting tip."
+        }}
+        Return ONLY valid raw JSON without markdown code blocks or backticks.
+        """
 
-def generate_recycling_advice(item):
-    # Rule-based fallback/smart AI mock that feels authentic for a demo
-    item_lower = item.lower()
-    
-    if 'pizza' in item_lower or 'greasy' in item_lower:
-        return {
-            'item': item,
-            'status': 'Conditional / Mixed',
-            'badge_class': 'bg-amber-500/10 text-amber-400 border-amber-500/30',
-            'instructions': 'Rip off the clean top half into recycling; compost or trash the greasy bottom half to avoid contaminating other paper pulp.',
-            'tip': 'Preventing food oil contamination saves tons of paper stock during municipal recycling processing.'
-        }
-    elif 'battery' in item_lower or 'lithium' in item_lower or 'phone' in item_lower:
-        return {
-            'item': item,
-            'status': 'Hazardous - Special Drop-off',
-            'badge_class': 'bg-rose-500/10 text-rose-400 border-rose-500/30',
-            'instructions': 'Do NOT put in standard curbside bins. Take to a designated municipal e-waste collection point or retail recycling box.',
-            'tip': 'Lithium-ion batteries cause severe facility fires if crushed in standard sorting trucks.'
-        }
-    elif 'plastic bottle' in item_lower or 'glass' in item_lower or 'cardboard' in item_lower:
-        return {
-            'item': item,
-            'status': 'Recyclable',
-            'badge_class': 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
-            'instructions': 'Rinse clean of any liquids or food residue, flatten if cardboard or plastic, and place directly into your blue recycling bin.',
-            'tip': 'Clean, dry materials maintain high market value for secondary manufacturing.'
-        }
-    else:
-        return {
+        response = client.models.generate_content(
+            model='gemini-3.5-flash-lite',
+            contents=prompt,
+        )
+        
+        # Clean up response text in case the model outputted backticks
+        raw_text = response.text.strip()
+        if raw_text.startswith("```json"):
+            raw_text = raw_text[7:]
+        if raw_text.startswith("```"):
+            raw_text = raw_text[3:]
+        if raw_text.endswith("```"):
+            raw_text = raw_text[:-3]
+        raw_text = raw_text.strip()
+
+        result_json = json.loads(raw_text)
+        return jsonify(result_json)
+
+    except Exception as e:
+        print("Error communicating with Gemini:", e)
+        return jsonify({
             'item': item,
             'status': 'General Waste / Landfill',
-            'badge_class': 'bg-slate-500/10 text-slate-400 border-slate-500/30',
-            'instructions': f'This item ({item}) is currently non-recyclable through standard municipal streams. Dispose of it in general household waste.',
-            'tip': 'Consider re-using or repurposing this item before throwing it away to minimize landfill volume.'
-        }
+            'map_type': 'recycling',
+            'badge_class': 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700',
+            'instructions': 'Could not reach AI classification server. Please dispose according to local guidelines.',
+            'tip': 'Always check local municipal sorting regulations when in doubt.'
+        }), 200
 
 if __name__ == '__main__':
-    app.run(debug=True, port=5000)
+    import os
+    port = int(os.environ.get('PORT', 5000))
+    app.run(host='0.0.0.0', port=port)

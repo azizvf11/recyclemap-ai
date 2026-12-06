@@ -3,107 +3,409 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>RecycleMap AI | Smart Waste Sorter</title>
-    <!-- Tailwind CSS CDN -->
+    <title>RecycleMap AI | Smart Waste & Drop-Off Locator</title>
+    <!-- Tailwind CSS v4 with Class-based Dark Mode -->
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <style>
+    <style type="text/tailwindcss">
+        @custom-variant dark (&:where(.dark, .dark *));
+    </style>
+    <!-- Leaflet.js Interactive Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
         body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        #map { min-height: 430px; width: 100%; border-radius: 0.75rem; z-index: 10; }
+        .dark .leaflet-tile-pane {
+            filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+        }
     </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between selection:bg-emerald-500 selection:text-white">
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col justify-between selection:bg-emerald-500 selection:text-white transition-colors duration-200">
 
-    <!-- Header -->
-    <header class="border-b border-slate-800/80 bg-slate-900/50 backdrop-blur-md sticky top-0 z-50">
-        <div class="max-w-4xl mx-auto px-6 h-16 flex items-center justify-between">
+<!-- Header -->
+    <header class="border-b border-slate-200 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/60 backdrop-blur-md sticky top-0 z-50 transition-colors duration-200">
+        <div class="w-full px-6 sm:px-10 h-16 flex items-center justify-between">
             <div class="flex items-center space-x-3">
-                <div class="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-lg">
+                <div class="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:bg-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 font-bold text-lg shadow-xs">
                     ♻️
                 </div>
-                <span class="font-bold text-lg tracking-tight bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">RecycleMap AI</span>
+                <span class="font-extrabold text-lg tracking-tight text-slate-900 dark:text-white">RecycleMap <span class="text-emerald-600 dark:text-emerald-400">AI</span></span>
             </div>
-            <span class="text-xs px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">Arbiter Hacks V1</span>
-        </div>
-    </header>
 
-    <!-- Main Container -->
-    <main class="max-w-2xl mx-auto px-6 py-16 w-full flex-grow flex flex-col justify-center">
-        
-        <!-- Hero Section -->
-        <div class="text-center mb-10">
-            <h1 class="text-3xl sm:text-4xl font-bold tracking-tight mb-3">What are you throwing away?</h1>
-            <p class="text-slate-400 text-sm sm:text-base">Type any household item or material below to instantly know how to sort, recycle, or dispose of it responsibly.</p>
-        </div>
+            <!-- Right Controls: Eco-Score + Theme Toggle -->
+            <div class="flex items-center gap-3">
+                <div class="flex items-center gap-2 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 px-3.5 py-1.5 rounded-full text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                    <span>🌱 <span id="ecoPoints">0</span> pts</span>
+                    <span class="text-emerald-300 dark:text-emerald-700">|</span>
+                    <span id="ecoRank" class="hidden sm:inline">Trash Rookie</span>
+                </div>
 
-        <!-- Search Box Form -->
-        <div class="bg-slate-900/80 border border-slate-800 p-3 rounded-2xl shadow-2xl backdrop-blur-sm mb-8">
-            <div class="flex flex-col sm:flex-row gap-3">
-                <input 
-                    type="text" 
-                    id="itemInput" 
-                    placeholder="e.g., greasy pizza box, lithium battery, glass bottle..." 
-                    class="flex-grow bg-slate-950 border border-slate-800 rounded-xl px-4 py-3.5 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition-colors"
-                >
+                <!-- Theme Toggle Button -->
                 <button 
-                    onclick=" analyzeItem()" 
-                    id="analyzeBtn"
-                    class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-6 py-3.5 rounded-xl text-sm transition-all shadow-lg shadow-emerald-500/20 cursor-pointer flex items-center justify-center"
+                    onclick="toggleTheme()" 
+                    id="themeToggleBtn"
+                    title="Switch Light/Dark Theme"
+                    class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-sm transition cursor-pointer"
                 >
-                    Analyze Item
+                    🌙
                 </button>
             </div>
         </div>
+    </header>
 
-        <!-- Results Card (Hidden by default) -->
-        <div id="resultCard" class="hidden bg-slate-900/60 border border-slate-800/80 rounded-2xl p-6 shadow-xl backdrop-blur-md animate-fade-in">
-            <div class="flex items-center justify-between mb-4 pb-4 border-b border-slate-800">
-                <div>
-                    <span class="text-xs text-slate-400 uppercase tracking-wider">Analysis Result</span>
-                    <h2 id="resultItemName" class="text-xl font-bold text-white capitalize">Pizza Box</h2>
+    <!-- Main Container (Expanded to max-w-7xl for full screen usage) -->
+    <!-- Main Container -->
+    <main class="w-full max-w-[1600px] mx-auto px-4 sm:px-8 py-8 flex-grow">
+        
+        <!-- Hero Section -->
+        <div class="text-center max-w-3xl mx-auto mb-8">
+            <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-3">What are you throwing away?</h1>
+            <p class="text-slate-500 dark:text-slate-400 text-sm sm:text-base">Sort any item instantly with AI, earn eco-points, and locate real-time recycling & hazardous drop-off spots on the map.</p>
+        </div>
+
+        <!-- Search Box & Quick Pills Container (Wider & Balanced) -->
+        <div class="max-w-3xl mx-auto mb-10">
+            <div class="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 p-2.5 rounded-2xl shadow-xl shadow-slate-200/50 dark:shadow-black/40 mb-3 transition-colors duration-200">
+                <div class="flex flex-col sm:flex-row gap-2.5">
+                    <input 
+                        type="text" 
+                        id="itemInput" 
+                        placeholder="e.g., iphone, greasy pizza box, lithium battery, glass bottle..." 
+                        class="flex-grow bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-950 transition-all"
+                    >
+                    <button 
+                        onclick="analyzeItem()" 
+                        id="analyzeBtn"
+                        class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-7 py-3.5 rounded-xl text-sm transition-all shadow-md shadow-emerald-600/20 cursor-pointer flex items-center justify-center shrink-0"
+                    >
+                        Analyze & Map
+                    </button>
                 </div>
-                <span id="resultBadge" class="px-3.5 py-1.5 rounded-full text-xs font-bold border">Recyclable</span>
             </div>
 
-            <div class="space-y-4 text-sm">
-                <div>
-                    <h3 class="text-slate-400 text-xs font-semibold uppercase tracking-wider mb-1">Disposal Instructions</h3>
-                    <p id="resultInstructions" class="text-slate-200 leading-relaxed">Rip off the clean top half into recycling; compost or trash the greasy bottom half to avoid contaminating other recyclables.</p>
+            <!-- Quick-Test Pills -->
+            <div class="flex flex-wrap items-center justify-center gap-2">
+                <span class="text-xs text-slate-400 font-medium mr-1">Try searching:</span>
+                <button onclick="quickSearch('iphone')" class="text-xs bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-full transition cursor-pointer">📱 iPhone</button>
+                <button onclick="quickSearch('Lithium battery')" class="text-xs bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-full transition cursor-pointer">🔋 Lithium Battery</button>
+                <button onclick="quickSearch('Greasy pizza box')" class="text-xs bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-full transition cursor-pointer">🍕 Pizza Box</button>
+                <button onclick="quickSearch('Banana peel')" class="text-xs bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-full transition cursor-pointer">🍌 Banana Peel</button>
+            </div>
+        </div>
+
+<!-- True 50/50 Split Grid with Equal Height Cards -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+            
+            <!-- Left Half (50%): AI Result Card -->
+            <div class="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-8 shadow-md shadow-slate-200/50 dark:shadow-black/20 flex flex-col justify-center min-h-[500px] transition-colors duration-200">
+                <div id="emptyState" class="text-center py-12">
+                    <div class="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-4 text-3xl">🔍</div>
+                    <h3 class="font-bold text-slate-700 dark:text-slate-200 text-lg mb-2">Ready to Scan</h3>
+                    <p class="text-sm text-slate-400 max-w-sm mx-auto">Type any household item above to get instant disposal rules and nearby map pins.</p>
+                </div>
+
+                <div id="resultContent" class="hidden flex-col justify-between h-full">
+                    <div>
+                        <div class="flex items-start justify-between gap-3 mb-6 pb-5 border-b border-slate-100 dark:border-slate-800">
+                            <div>
+                                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">AI Verdict</span>
+                                <h2 id="resultItemName" class="text-3xl font-extrabold text-slate-900 dark:text-white capitalize mt-1">iPhone</h2>
+                            </div>
+                            <span id="resultBadge" class="px-3.5 py-1.5 rounded-full text-xs font-bold border shrink-0">E-Waste / Trade-In</span>
+                        </div>
+
+                        <div class="space-y-5 text-base">
+                            <div class="bg-slate-50 dark:bg-slate-950/60 p-5 rounded-xl border border-slate-100 dark:border-slate-800">
+                                <h3 class="text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider mb-1.5">How to Dispose</h3>
+                                <p id="resultInstructions" class="text-slate-800 dark:text-slate-200 font-medium leading-relaxed"></p>
+                            </div>
+                            
+                            <div class="bg-emerald-50/70 dark:bg-emerald-500/10 p-5 rounded-xl border border-emerald-100 dark:border-emerald-500/20">
+                                <h3 class="text-emerald-700 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider mb-1.5">Eco Impact Tip (+15 pts)</h3>
+                                <p id="resultTip" class="text-emerald-900 dark:text-emerald-200 text-sm font-medium leading-relaxed"></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Half (50%): Immersive Interactive Map -->
+            <div class="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-md shadow-slate-200/50 dark:shadow-black/20 flex flex-col min-h-[500px] transition-colors duration-200">
+                <div class="flex items-center justify-between mb-3 px-1">
+                    <div>
+                        <h3 class="font-bold text-slate-900 dark:text-white text-base flex items-center gap-1.5">
+                            <span>📍 Nearby Drop-Off & Recycling Points</span>
+                        </h3>
+                        <p id="mapSubtitle" class="text-xs text-slate-500 dark:text-slate-400">Showing real recycling containers & centers around your area</p>
+                    </div>
+                    <button onclick="locateUser()" class="text-xs bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold px-3.5 py-2 rounded-lg transition cursor-pointer shrink-0">
+                        🎯 My Location
+                    </button>
                 </div>
                 
-                <div class="pt-2">
-                    <h3 class="text-slate-400 text-xs font-semibold uppercase tracking-wider mb-1">Environmental Impact Tip</h3>
-                    <p id="resultTip" class="text-emerald-400/90 font-medium">Preventing food oil contamination saves tons of paper pulp during municipal processing.</p>
-                </div>
+                <!-- Map Container (Fills remaining height of the card) -->
+                <div id="map" class="flex-grow w-full rounded-xl border border-slate-200 dark:border-slate-800 z-10"></div>
             </div>
+
+        </div>
         </div>
 
     </main>
 
     <!-- Footer -->
-    <footer class="border-t border-slate-900 py-6 text-center text-xs text-slate-600">
-        Built for Arbiter Hacks V1 • Rethinking Waste Track
+    <footer class="border-t border-slate-200 dark:border-slate-900 bg-white dark:bg-slate-950 py-5 text-center text-xs text-slate-400 dark:text-slate-600 mt-12 transition-colors duration-200">
+        RecycleMap AI • Smart Waste Classification & Drop-Off Locator
     </footer>
 
-    <!-- Frontend Interactive Script (Mocking AI for now) -->
+    <!-- Interactive Map + Theme Toggle + Live Backend Script -->
     <script>
-        function analyzeItem() {
+        const htmlEl = document.documentElement;
+        const themeBtn = document.getElementById('themeToggleBtn');
+
+        if (localStorage.getItem('theme') === 'dark') {
+            htmlEl.classList.add('dark');
+            themeBtn.innerText = '☀️';
+        }
+
+        function toggleTheme() {
+            const isDark = htmlEl.classList.toggle('dark');
+            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+            themeBtn.innerText = isDark ? '☀️' : '🌙';
+        }
+
+        let userLat = 41.0082;
+        let userLng = 28.9784;
+        const map = L.map('map').setView([userLat, userLng], 14);
+
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+            maxZoom: 19
+        }).addTo(map);
+
+        let markersLayer = L.layerGroup().addTo(map);
+
+        async function loadNearbyRecyclingSpots(lat, lng, mapType = "recycling") {
+            markersLayer.clearLayers();
+
+            const userIcon = L.divIcon({
+                html: '<div class="w-4 h-4 bg-blue-600 border-2 border-white rounded-full shadow-md"></div>',
+                className: ''
+            });
+            L.marker([lat, lng], { icon: userIcon }).addTo(markersLayer).bindPopup("<b>You are here</b>");
+
+            if (mapType === "none") return;
+
+            let osmFilter = `node["amenity"="recycling"](around:3000,${lat},${lng});way["amenity"="recycling"](around:3000,${lat},${lng});`;
+            let pinEmoji = "♻️";
+            let pinBg = "bg-emerald-600";
+            let defaultLabel = "Municipal Recycling Drop-Off";
+            let defaultAccepts = "Paper, Plastic, Glass, Metal";
+
+            if (mapType === "ewaste") {
+                osmFilter = `
+                    node["recycling:electrical_appliances"="yes"](around:4000,${lat},${lng});
+                    node["shop"="electronics"](around:3000,${lat},${lng});
+                    node["shop"="mobile_phone"](around:3000,${lat},${lng});
+                `;
+                pinEmoji = "📱";
+                pinBg = "bg-amber-600";
+                defaultLabel = "Authorized E-Waste & Trade-In Point";
+                defaultAccepts = "Smartphones, Laptops, Cables, Small Electronics";
+            } else if (mapType === "hazardous") {
+                osmFilter = `
+                    node["recycling:batteries"="yes"](around:4000,${lat},${lng});
+                    node["recycling:hazardous_waste"="yes"](around:4000,${lat},${lng});
+                    node["amenity"="pharmacy"](around:2500,${lat},${lng});
+                `;
+                pinEmoji = "⚠️";
+                pinBg = "bg-rose-600";
+                defaultLabel = "Hazardous / Battery Drop-Off Point";
+                defaultAccepts = "Batteries, Chemicals, Expired Meds";
+            } else if (mapType === "compost") {
+                osmFilter = `
+                    node["recycling:green_waste"="yes"](around:4000,${lat},${lng});
+                    way["leisure"="garden"](around:3000,${lat},${lng});
+                    node["amenity"="recycling"](around:3000,${lat},${lng});
+                `;
+                pinEmoji = "🌱";
+                pinBg = "bg-lime-600";
+                defaultLabel = "Organic & Compost Collection Point";
+                defaultAccepts = "Food Scraps, Fruit Peels, Yard Waste";
+            }
+
+            const query = `[out:json][timeout:10];(${osmFilter});out center 15;`;
+            const url = `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`;
+
+            try {
+                const res = await fetch(url);
+                const data = await res.json();
+
+                if (data.elements && data.elements.length > 0) {
+                    data.elements.forEach(el => {
+                        const pinLat = el.lat || el.center.lat;
+                        const pinLng = el.lon || el.center.lon;
+                        const tags = el.tags || {};
+                        const name = tags.name || defaultLabel;
+                        
+                        const taggedItems = Object.keys(tags)
+                            .filter(k => k.startsWith("recycling:") && tags[k] === "yes")
+                            .map(k => k.replace("recycling:", "").replace("_", " "));
+
+                        const accepted = taggedItems.length > 0 ? taggedItems.join(", ") : defaultAccepts;
+
+                        const customIcon = L.divIcon({
+                            html: `<div class="w-7 h-7 ${pinBg} text-white rounded-full flex items-center justify-center text-xs shadow-md border-2 border-white">${pinEmoji}</div>`,
+                            className: ''
+                        });
+
+                        L.marker([pinLat, pinLng], { icon: customIcon })
+                            .addTo(markersLayer)
+                            .bindPopup(`<b>${name}</b><br><span style="font-size:12px;">Accepts: ${accepted}</span>`);
+                    });
+                } else {
+                    addFallbackPins(lat, lng, mapType);
+                }
+            } catch (e) {
+                addFallbackPins(lat, lng, mapType);
+            }
+        }
+
+        function addFallbackPins(lat, lng, mapType = "recycling") {
+            let spots = [
+                { name: "Zero-Waste Municipal Drop-off", dLat: 0.004, dLng: 0.005, info: "Glass, Paper, Plastic, Metal", emoji: "♻️", bg: "bg-emerald-600" },
+                { name: "Neighborhood Recycling Container", dLat: -0.003, dLng: -0.004, info: "Cardboard, Cans, Bottles", emoji: "♻️", bg: "bg-emerald-600" }
+            ];
+
+            if (mapType === "ewaste") {
+                spots = [
+                    { name: "Authorized Tech & E-Waste Drop-Off", dLat: 0.003, dLng: 0.004, info: "Phones, Chargers, Laptops", emoji: "📱", bg: "bg-amber-600" },
+                    { name: "Municipal Electronics Recycling Hub", dLat: -0.004, dLng: 0.002, info: "Circuit Boards, Small Appliances", emoji: "📱", bg: "bg-amber-600" }
+                ];
+            } else if (mapType === "hazardous") {
+                spots = [
+                    { name: "Battery & Hazardous Collection Box", dLat: -0.003, dLng: 0.004, info: "Lithium Batteries, Bulbs, Paint", emoji: "⚠️", bg: "bg-rose-600" },
+                    { name: "Safe Chemical & Meds Drop-Off", dLat: 0.004, dLng: -0.002, info: "Expired Meds, Household Chemicals", emoji: "⚠️", bg: "bg-rose-600" }
+                ];
+            } else if (mapType === "compost") {
+                spots = [
+                    { name: "Community Compost & Organic Hub", dLat: 0.002, dLng: -0.005, info: "Food Scraps, Peels, Yard Waste", emoji: "🌱", bg: "bg-lime-600" }
+                ];
+            }
+
+            spots.forEach(spot => {
+                const customIcon = L.divIcon({
+                    html: `<div class="w-7 h-7 ${spot.bg} text-white rounded-full flex items-center justify-center text-xs shadow-md border-2 border-white">${spot.emoji}</div>`,
+                    className: ''
+                });
+                L.marker([lat + spot.dLat, lng + spot.dLng], { icon: customIcon })
+                    .addTo(markersLayer)
+                    .bindPopup(`<b>${spot.name}</b><br><span style="font-size:12px;">Accepts: ${spot.info}</span>`);
+            });
+        }
+
+        function locateUser() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(pos => {
+                    userLat = pos.coords.latitude;
+                    userLng = pos.coords.longitude;
+                    map.setView([userLat, userLng], 15);
+                    loadNearbyRecyclingSpots(userLat, userLng, "recycling");
+                }, () => {
+                    loadNearbyRecyclingSpots(userLat, userLng, "recycling");
+                });
+            } else {
+                loadNearbyRecyclingSpots(userLat, userLng, "recycling");
+            }
+        }
+
+        locateUser();
+
+        let points = parseInt(localStorage.getItem('ecoPoints') || '0');
+        updatePointsUI();
+
+        function addEcoPoints(amount) {
+            points += amount;
+            localStorage.setItem('ecoPoints', points);
+            updatePointsUI();
+        }
+
+        function updatePointsUI() {
+            document.getElementById('ecoPoints').innerText = points;
+            let rank = "Trash Rookie";
+            if (points >= 150) rank = "Zero-Waste Legend 🏆";
+            else if (points >= 60) rank = "Eco Warrior 🌿";
+            else if (points >= 30) rank = "Green Starter 🌱";
+            document.getElementById('ecoRank').innerText = rank;
+        }
+
+        function getBadgeClass(status) {
+            const s = status.toLowerCase();
+            if (s.includes('recyclable') || s.includes('compost')) {
+                return 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30';
+            } else if (s.includes('conditional') || s.includes('e-waste')) {
+                return 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-500/30';
+            } else if (s.includes('hazardous') || s.includes('not household')) {
+                return 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-500/30';
+            }
+            return 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+        }
+
+        function quickSearch(text) {
+            document.getElementById('itemInput').value = text;
+            analyzeItem();
+        }
+
+        async function analyzeItem() {
             const input = document.getElementById('itemInput').value.trim();
-            const card = document.getElementById('resultCard');
-            const badge = document.getElementById('resultBadge');
+            const btn = document.getElementById('analyzeBtn');
             
-            if(!input) {
+            if (!input) {
                 alert('Please type an item first!');
                 return;
             }
 
-            // Simple demo toggle response (Step 2 will connect real Python/AI backend)
-            card.classList.remove('hidden');
-            document.getElementById('resultItemName').innerText = input;
-            
-            badge.innerText = "Conditional / Mixed";
-            badge.className = "px-3.5 py-1.5 rounded-full text-xs font-bold border bg-amber-500/10 text-amber-400 border-amber-500/30";
-            document.getElementById('resultInstructions').innerText = "This item requires separation. Clean parts can go into curbside bins, while soiled sections should be handled separately.";
+            btn.disabled = true;
+            btn.innerText = 'Scanning...';
+
+            try {
+                const response = await fetch('/api/analyze', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ item: input })
+                });
+
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || 'Server error');
+
+                document.getElementById('emptyState').classList.add('hidden');
+                document.getElementById('resultContent').classList.remove('hidden');
+
+                document.getElementById('resultItemName').innerText = data.item || input;
+                const badge = document.getElementById('resultBadge');
+                badge.innerText = data.status;
+                badge.className = `px-3 py-1 rounded-full text-xs font-bold border shrink-0 ${getBadgeClass(data.status)}`;
+                
+                document.getElementById('resultInstructions').innerText = data.instructions;
+                document.getElementById('resultTip').innerText = data.tip;
+
+                document.getElementById('mapSubtitle').innerText = `Showing drop-off points for: ${data.item}`;
+                loadNearbyRecyclingSpots(userLat, userLng, data.map_type);
+
+                addEcoPoints(15);
+
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Failed to analyze item. Make sure your Flask server is running.');
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'Analyze & Map';
+            }
         }
+
+        document.getElementById('itemInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') analyzeItem();
+        });
     </script>
 </body>
 </html>
